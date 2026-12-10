@@ -1,5 +1,5 @@
 {
-  "name": "lumina-3d-next",
+  "name": "hscraft-3d-next",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "canvas-confetti": "^1.9.3",
+    "firebase": "^13.4.0",
     "framer-motion": "^14.14.0",
     "gsap": "^3.15.1",
     "lenis": "^1.1.18",

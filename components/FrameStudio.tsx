@@ -516,7 +516,7 @@ export const FrameStudio: React.FC = () => {
                 <span className="price-label">Atelier Handcrafted Total</span>
                 <div className="price-number">₹{priceMap[currentSize].toLocaleString('en-IN')}</div>
               </div>
-              <span className="shipping-tag">Free Express Pan-India Air Delivery</span>
+              <span className="shipping-tag">Free Express Pan-India Delivery</span>
             </div>
 
             <button className="btn-luxury-primary full-width" onClick={handleAddToCart}>

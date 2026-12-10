@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   Truck,
   RotateCcw,
-  Star,
   ChevronDown,
   Eye,
 } from 'lucide-react';
@@ -171,7 +170,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div ref={pageRef} className="lumina-cinema-root">
+    <div ref={pageRef} className="hscraft-cinema-root">
       {/* ========================================================
           SECTIONS 1, 2 & 3: THE IMPERIAL FRAME SHOWCASE & CATEGORIES
           • First Scroll / Reload (Mode 1): Latakti hui frame zooms to 100vw x 100vh full page,
@@ -219,119 +218,72 @@ export default function HomePage() {
       </section>
 
       {/* ========================================================
-          SECTION 8: CUSTOMER STORIES & VERIFIED LIVING TESTIMONIALS
+          SECTION 8: HSCRAFT STORE HIGHLIGHTS & QUALITY CARE
           ======================================================== */}
       <section id="section-customer-stories" className="atelier-section-luxury" style={{ background: '#fefcf9', borderTop: '1px solid rgba(180, 140, 54, 0.1)', borderBottom: '1px solid rgba(180, 140, 54, 0.1)' }}>
         <div className="section-header-centered story-fade-in">
           <div className="section-number-pill">
-            <span>Section 08 / 08 • Verified Reviews</span>
+            <span>HSCraft Quality &amp; Care</span>
           </div>
-          <h2 className="section-title-luxury">Loved by 4,200+ Homes Across India</h2>
+          <h2 className="section-title-luxury">Crafted for Your Favorite Memories &amp; Gifts</h2>
           <p className="section-subtitle-luxury">
-            Real stories from customers who celebrated weddings, anniversaries, and milestones with LUMINA 3D keepsakes.
+            Personalized acrylic photo frames, wall collages, custom nameplates, fridge magnets, keychains, and thoughtful gifts delivered across India.
           </p>
         </div>
 
-        <div className="reviews-grid-luxury story-fade-in">
-          <div className="review-card-luxury">
-            <div className="review-stars">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />
-              ))}
-            </div>
-            <p className="review-text">
-              "The 3D preview was completely identical to the delivered frame! When my wife opened the Champagne Gold frame with our anniversary photo, she was in tears. Outstanding packaging and finish."
-            </p>
-            <div className="reviewer-info">
-              <span className="reviewer-name">Vikram & Sneha R.</span>
-              <span className="reviewer-loc">Bengaluru • Verified Anniversary Buyer</span>
-            </div>
-          </div>
-
-          <div className="review-card-luxury">
-            <div className="review-stars">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />
-              ))}
-            </div>
-            <p className="review-text">
-              "Ordered the Celestial Mystery Gift Chest for my sister's 25th birthday. The floating crystal keepsake inside feels like real jewelry. Delivery was super fast via Air Express!"
-            </p>
-            <div className="reviewer-info">
-              <span className="reviewer-name">Ananya Sharma</span>
-              <span className="reviewer-loc">Mumbai • Verified Birthday Buyer</span>
-            </div>
-          </div>
-
-          <div className="review-card-luxury">
-            <div className="review-stars">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />
-              ))}
-            </div>
-            <p className="review-text">
-              "The Mecha Bear in Liquid Chrome is a masterpiece for any desk. High quality porcelain and mirror reflections, exactly as simulated on the 3D website. Top tier craftsmanship."
-            </p>
-            <div className="reviewer-info">
-              <span className="reviewer-name">Rohan Mehta</span>
-              <span className="reviewer-loc">New Delhi • Verified Art Collector</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Trust Guarantee Cards */}
+        {/* Store Highlights Cards */}
         <div className="trust-cards-grid story-fade-in">
           <div className="trust-card-box">
             <Truck style={{ width: 32, height: 32, color: '#b45309', flexShrink: 0 }} />
             <div>
-              <h4 className="trust-card-title">Insured Pan-India Air Delivery</h4>
-              <p className="trust-card-sub">Direct to your doorstep with 5-layer shockproof packing.</p>
+              <h4 className="trust-card-title">Pan-India Safe Delivery</h4>
+              <p className="trust-card-sub">Carefully packed custom photo frames and gifts shipped directly to your doorstep.</p>
             </div>
           </div>
 
           <div className="trust-card-box">
             <ShieldCheck style={{ width: 32, height: 32, color: '#b45309', flexShrink: 0 }} />
             <div>
-              <h4 className="trust-card-title">100% Break-Proof Guarantee</h4>
-              <p className="trust-card-sub">Immediate zero-cost replacement if any transit defect occurs.</p>
+              <h4 className="trust-card-title">Quality Craft &amp; Replacement</h4>
+              <p className="trust-card-sub">Checked before dispatch, with prompt replacement support if any item arrives damaged.</p>
             </div>
           </div>
 
           <div className="trust-card-box">
             <RotateCcw style={{ width: 32, height: 32, color: '#b45309', flexShrink: 0 }} />
             <div>
-              <h4 className="trust-card-title">Bespoke Real-Time 3D Proof</h4>
-              <p className="trust-card-sub">Experience precise interactive preview before master crafting.</p>
+              <h4 className="trust-card-title">Live Photo Preview</h4>
+              <p className="trust-card-sub">Upload your photo on HSCraft to preview frames, collages, and photo clocks before ordering.</p>
             </div>
           </div>
         </div>
       </section>
 
       {/* ========================================================
-          CLOSING FINALE — CINEMATIC LUXURY
+          CLOSING FINALE — HSCRAFT STORE
           ======================================================== */}
       <section id="section-final-experience" className="cinematic-finale-stage">
         <div className="story-fade-in">
           <div className="section-number-pill" style={{ background: 'rgba(212, 175, 55, 0.2)', color: '#fef08a' }}>
-            <span>The Lumina Atelier Finale</span>
+            <span>HSCraft Custom Store</span>
           </div>
 
           <h2 className="section-title-luxury">
             Every Moment Deserves <br />
-            <span className="gold-italic">To Be Immortalized.</span>
+            <span className="gold-italic">A Special Keepsake.</span>
           </h2>
 
           <p className="section-subtitle-luxury">
-            Begin your journey with LUMINA 3D Atelier today. Whether it is a couple portrait, a surprise celebration unboxing, or an art toy collector edition, every piece is sculpted to perfection.
+            Shop personalized acrylic photo frames, custom door nameplates, fridge magnets, keychains, and celebration gifts made for every occasion at HSCraft.
           </p>
 
           <div className="finale-cta-row">
             <button
-              onClick={() => scrollToSection('section-personalized-memories')}
+              onClick={() => scrollToSection('section-beginning')}
               className="btn-luxury-primary"
             >
               <Sparkles style={{ width: 16, height: 16 }} />
-              <span>Craft Your Bespoke 3D Keepsake</span>
+              <span>Customize Your Frame</span>
             </button>
 
             <Link
@@ -340,7 +292,7 @@ export default function HomePage() {
               style={{ background: 'transparent', color: '#ffffff', borderColor: 'rgba(212, 175, 55, 0.5)' }}
             >
               <Eye style={{ width: 16, height: 16 }} />
-              <span>Explore All 100+ Boutique Gifts</span>
+              <span>Browse All Products</span>
             </Link>
           </div>
         </div>

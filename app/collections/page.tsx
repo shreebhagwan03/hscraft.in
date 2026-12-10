@@ -1,10 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { sounds } from '@/lib/audio';
-import { CATEGORIES, ALL_PRODUCTS } from '@/lib/products-data';
 import {
   ShoppingBag,
   Star,
@@ -17,6 +17,8 @@ import {
   RotateCcw,
   Sparkles,
   Layers,
+  Search,
+  X,
 } from 'lucide-react';
 
 interface BundleItem {
@@ -33,83 +35,38 @@ interface BundleItem {
   reviews: number;
 }
 
-const bundles: BundleItem[] = [
-  {
-    id: 'bundle-eternal-couples',
-    title: "The Eternal Couple's Suite",
-    subtitle: 'Our signature bespoke 24K gold floating frame paired with a laser-engraved starlight crystal cube.',
-    price: 6999,
-    originalPrice: 8798,
-    savings: 1799,
-    image: '/assets/products/couple-portrait.jpg',
-    itemsIncluded: [
-      'Bespoke 3D Floating Frame (Portrait 12"x16")',
-      'Starlight Laser Crystal Memory Cube',
-      'Complimentary 24K Gold Foil Engraving',
-      'Insured Air Packaging with Luxury Ribbon',
-    ],
-    badge: 'Most Popular Suite',
-    rating: 5.0,
-    reviews: 84,
-  },
-  {
-    id: 'bundle-royal-heritage',
-    title: 'Royal Heritage Grand Hamper',
-    subtitle: 'A handcrafted velvet surprise chest paired with our Scandinavian warm oak floating frame.',
-    price: 7499,
-    originalPrice: 9397,
-    savings: 1898,
-    image: '/assets/products/velvet-gift-hamper.jpg',
-    itemsIncluded: [
-      'Imperial Velvet Mystery Surprise Box',
-      'Nordic Warm Oak Floating Frame (10"x10")',
-      'Faceted Optical Diamond Keepsake',
-      'Handcrafted Silk Bow & Personalized Wax Seal',
-    ],
-    badge: 'Artisan Choice',
-    rating: 4.9,
-    reviews: 67,
-  },
-  {
-    id: 'bundle-collectors-vault',
-    title: "Collector's Vault Titanium Edition",
-    subtitle: 'The ultimate luxury display: Liquid Mirror Chrome Mecha Bear figurine beside a satin champagne frame.',
-    price: 7999,
-    originalPrice: 10998,
-    savings: 2999,
-    image: '/assets/products/art-toy-collector.jpg',
-    badge: 'Limited to 250 Units',
-    itemsIncluded: [
-      'Mecha Bear Art Toy in Liquid Chrome Finish',
-      'Royal Champagne 3D Floating Frame',
-      'Numbered Atelier Certificate of Authenticity',
-      'Custom Acrylic Showcase Display Stand',
-    ],
-    rating: 5.0,
-    reviews: 52,
-  },
-  {
-    id: 'bundle-celebration-trunk',
-    title: 'Celebration Joy Milestone Trunk',
-    subtitle: 'The full celebratory experience featuring our twin ribbon rosette box and memory crystal.',
-    price: 8299,
-    originalPrice: 10497,
-    savings: 2198,
-    image: '/assets/products/balloons-celebration.jpg',
-    badge: 'Milestone Special',
-    itemsIncluded: [
-      'Celestial Rosette Mystery Surprise Box',
-      'Starlight Optical Laser Memory Prism',
-      'Classic 3D Photo Frame of Your Choice',
-      'Twin-Cannon Confetti Surprise on Unboxing',
-    ],
-    rating: 4.9,
-    reviews: 43,
-  },
-];
+const bundles: BundleItem[] = [];
 
 export default function CollectionsPage() {
   const { addToCart } = useCart();
+  const { categories: displayCategories, products: displayProducts } = useCatalog();
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const q = searchQuery.trim().toLowerCase();
+
+  const matchingProducts = useMemo(() => {
+    if (!q) return [];
+    return displayProducts.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.specs.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q)
+    );
+  }, [displayProducts, q]);
+
+  const filteredCategories = useMemo(() => {
+    if (!q) return displayCategories;
+    const matchedCatIds = new Set(matchingProducts.map((p) => p.category));
+    return displayCategories.filter(
+      (cat) =>
+        cat.name.toLowerCase().includes(q) ||
+        cat.description.toLowerCase().includes(q) ||
+        cat.badge.toLowerCase().includes(q) ||
+        matchedCatIds.has(cat.id)
+    );
+  }, [displayCategories, matchingProducts, q]);
 
   return (
     <div className="collections-page-wrapper">
@@ -120,20 +77,185 @@ export default function CollectionsPage() {
             <Layers className="w-3.5 h-3.5 text-amber-600" />
             <span>Curated Artisan Collections</span>
           </div>
-          <h1 className="section-title-luxury">{CATEGORIES.length} Master Atelier Categories</h1>
+          <h1 className="section-title-luxury">{displayCategories.length} Master Atelier Categories</h1>
           <p className="section-subtitle-luxury">
-            Explore 120+ personalized acrylic photos, metallic aluminium framed art, layflat photobooks, custom door nameplates, and keepsake gifts. Click any category to view its entire collection.
+            Explore personalized acrylic photos, metallic aluminium framed art, layflat photobooks, custom door nameplates, and keepsake gifts. Click any category to view its entire collection.
           </p>
         </div>
       </section>
 
-      {/* 2. The 10 Categories Grid */}
+      {/* Sticky Search Bar for Categories & Products */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 92,
+          zIndex: 35,
+          padding: '10px 20px',
+          background: 'rgba(250, 248, 245, 0.9)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 560,
+            margin: '0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '11px 18px',
+            borderRadius: 9999,
+            background: '#ffffff',
+            border: '1.5px solid rgba(180, 140, 54, 0.35)',
+            boxShadow: '0 8px 24px rgba(180, 140, 54, 0.1)',
+          }}
+        >
+          <Search className="w-4 h-4 text-amber-700" style={{ flexShrink: 0 }} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search categories or products..."
+            aria-label="Search categories or products"
+            style={{
+              flex: 1,
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              fontSize: 14,
+              fontWeight: 500,
+              color: '#1c1917',
+            }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              style={{
+                border: 'none',
+                background: '#fef3c7',
+                color: '#92400e',
+                borderRadius: 9999,
+                padding: '4px 10px',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <X className="w-3 h-3" />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Matching Products Section (visible while searching) */}
+      {q && (
+        <section className="categories-grid-section" style={{ paddingTop: 0, paddingBottom: 16 }}>
+          <div className="categories-container-luxury">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+              <h2 style={{ fontFamily: 'var(--font-heading, serif)', fontSize: '1.4rem', fontWeight: 700, color: '#1c1917', margin: 0 }}>
+                Matching Products ({matchingProducts.length})
+              </h2>
+              {matchingProducts.length > 0 && (
+                <Link
+                  href={`/shop?q=${encodeURIComponent(searchQuery.trim())}`}
+                  style={{ fontSize: 13, fontWeight: 700, color: '#b45309', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  <span>Open in All Products</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
+            </div>
+
+            {matchingProducts.length === 0 ? (
+              <div
+                style={{
+                  padding: '28px 20px',
+                  textAlign: 'center',
+                  borderRadius: 16,
+                  border: '1px dashed rgba(180, 140, 54, 0.35)',
+                  background: 'rgba(255, 255, 255, 0.85)',
+                  color: '#78716c',
+                  fontWeight: 600,
+                }}
+              >
+                No products matched &ldquo;{searchQuery}&rdquo;.
+              </div>
+            ) : (
+              <div className="pdp-rec-grid">
+                {matchingProducts.slice(0, 12).map((item) => (
+                  <div key={item.id} className="pdp-rec-card">
+                    <Link href={`/product/${item.id}`} className="pdp-rec-card-media" style={{ display: 'flex' }}>
+                      <img src={item.image} alt={item.title} />
+                      {item.badge && <span className="pdp-rec-badge">{item.badge}</span>}
+                    </Link>
+                    <div className="pdp-rec-body">
+                      <Link href={`/product/${item.id}`} className="pdp-rec-item-title" title={item.title}>
+                        {item.title}
+                      </Link>
+                      <div style={{ fontSize: 11.5, color: '#78716c', fontWeight: 600 }}>
+                        {item.categoryName}
+                      </div>
+                      <div className="pdp-rec-price-row">
+                        <span className="curr-price">₹{item.price.toLocaleString('en-IN')}</span>
+                        {item.originalPrice > item.price && (
+                          <span className="orig-price">₹{item.originalPrice.toLocaleString('en-IN')}</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="pdp-rec-btn-add"
+                        onClick={() => {
+                          sounds.playPop(520);
+                          addToCart({
+                            id: item.id,
+                            title: item.title,
+                            category: item.categoryName,
+                            variant: 'Standard Atelier Edition',
+                            price: item.price,
+                            image: item.image,
+                          });
+                        }}
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>Add to Bag</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 2. The Categories Grid */}
       <section className="categories-grid-section">
         <div className="categories-container-luxury">
+          {filteredCategories.length === 0 ? (
+            <div
+              style={{
+                padding: '36px 20px',
+                textAlign: 'center',
+                borderRadius: 18,
+                border: '1px dashed rgba(180, 140, 54, 0.35)',
+                background: 'rgba(255, 255, 255, 0.85)',
+                color: '#78716c',
+                fontWeight: 600,
+              }}
+            >
+              {q ? `No categories matched "${searchQuery}".` : 'No categories available yet.'}
+            </div>
+          ) : (
           <div className="categories-catalog-grid">
-            {CATEGORIES.map((cat, idx) => {
+            {filteredCategories.map((cat, idx) => {
               // Get 3 preview items for thumbnail strip
-              const sampleProducts = ALL_PRODUCTS.filter((p) => p.category === cat.id).slice(0, 3);
+              const sampleProducts = displayProducts.filter((p) => p.category === cat.id).slice(0, 3);
 
               return (
                 <Link
@@ -178,10 +300,12 @@ export default function CollectionsPage() {
               );
             })}
           </div>
+          )}
         </div>
       </section>
 
       {/* 3. Signature Gift Suites & Bundles */}
+      {bundles.length > 0 && (
       <section className="bundles-section-luxury">
         <div className="section-header-centered" style={{ marginBottom: '32px' }}>
           <div className="hero-tag-pill" style={{ margin: '0 auto 12px' }}>
@@ -262,6 +386,7 @@ export default function CollectionsPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 4. Luxury Trust Bar */}
       <section className="shop-trust-banner">
@@ -269,7 +394,7 @@ export default function CollectionsPage() {
           <div className="trust-item">
             <Truck className="w-6 h-6 text-amber-600" />
             <div>
-              <h4>Fast Air Express Delivery</h4>
+              <h4>Fast Express Delivery</h4>
               <p>Hand-packed with shockproof bubble foam across 28,000+ Indian pincodes.</p>
             </div>
           </div>

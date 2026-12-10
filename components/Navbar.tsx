@@ -4,20 +4,46 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
+import { SearchModal } from '@/components/SearchModal';
 import { sounds } from '@/lib/audio';
+import {
+  CustomerProfile,
+  loadCustomerProfile,
+  PROFILE_EVENT_NAME,
+} from '@/lib/customer-profile';
 import {
   ShoppingBag,
   Heart,
-  Menu,
-  X,
   Coins,
   User,
+  Search,
 } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const { totalCount, wishlistCount, openCart, coins } = useCart();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { settings } = useCatalog();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+
+  useEffect(() => {
+    setProfile(loadCustomerProfile());
+    const onProfileChange = () => setProfile(loadCustomerProfile());
+    window.addEventListener(PROFILE_EVENT_NAME, onProfileChange);
+    return () => window.removeEventListener(PROFILE_EVENT_NAME, onProfileChange);
+  }, []);
+
+  useEffect(() => {
+    const handleShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   // E-commerce standard navigation tabs requested by user
   const navLinks = [
@@ -31,30 +57,35 @@ export const Navbar: React.FC = () => {
       {/* 1. Top Clean Announcement Bar (No Dummy Emojis) */}
       <div className="top-notice-bar">
         <span className="notice-pill">2026 Collection</span>
-        <span>Complimentary Handcrafted Gift Packaging & Fast Pan-India Air Delivery</span>
+        <span>
+          {(settings.announcementText || 'Complimentary Handcrafted Gift Packaging & Fast Pan-India Delivery')
+            .replace(/\bAir\s+(Delivery|Shipping)\b/gi, '$1')}
+        </span>
       </div>
 
       {/* 2. Main Luxury Header */}
       <header className="site-header">
         <div className="header-container">
-          {/* Mobile Menu Toggle */}
-          <button
-            className="mobile-menu-btn md:hidden"
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          >
-            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-
-          {/* Clean Typography Brand Logo - No Emoji */}
+          {/* Brand Logo Only */}
           <Link
             href="/"
             className="brand-wrapper"
+            aria-label="HSCraft Home"
             onClick={() => sounds.playPop(480)}
           >
-            <div>
-              <span className="brand-name">LUMINA</span>
-              <span className="brand-edition">3D ATELIER</span>
-            </div>
+            <img
+              src="/logo.png?v=2"
+              alt="HSCraft"
+              style={{
+                height: 58,
+                width: 'auto',
+                display: 'block',
+                objectFit: 'contain',
+                background: 'transparent',
+                filter: 'drop-shadow(0 2px 6px rgba(138, 92, 24, 0.15))',
+                flexShrink: 0,
+              }}
+            />
           </Link>
 
           {/* Clean Navigation Links: All Products, Categories, Contact */}
@@ -74,13 +105,32 @@ export const Navbar: React.FC = () => {
             })}
           </nav>
 
-          {/* Right Actions: Luxury Profile Icon, Wishlist and Cart */}
+          {/* Right Actions: Search, Luxury Profile Icon, Wishlist and Cart */}
           <div className="header-actions">
+            {/* Product Search Button / Bar */}
+            <button
+              type="button"
+              className="navbar-search-trigger"
+              onClick={() => {
+                sounds.playPop(500);
+                setIsSearchOpen(true);
+              }}
+              title="Search products (Ctrl+K)"
+              aria-label="Search products"
+            >
+              <Search className="w-4 h-4 text-amber-700" />
+              <span className="navbar-search-placeholder">Search products...</span>
+            </button>
+
             {/* Single Luxury Profile Icon Button */}
             <Link
               href="/profile"
               className="luxury-profile-btn"
-              title={`My Profile & Atelier Wallet (${coins.toLocaleString()} Coins)`}
+              title={
+                profile
+                  ? `${profile.name} (${coins.toLocaleString()} Coins)`
+                  : `My Profile & Wallet (${coins.toLocaleString()} Coins)`
+              }
               onClick={() => sounds.playPop(500)}
             >
               <div className="profile-icon-avatar">
@@ -115,26 +165,8 @@ export const Navbar: React.FC = () => {
             </button>
           </div>
         </div>
-
-        {/* Mobile Navigation Drawer */}
-        {isMobileMenuOpen && (
-          <div className="mobile-nav-drawer">
-            {navLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="mobile-nav-link"
-                onClick={() => {
-                  sounds.playPop(500);
-                  setIsMobileMenuOpen(false);
-                }}
-              >
-                <span>{link.label}</span>
-              </Link>
-            ))}
-          </div>
-        )}
       </header>
+      <SearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
     </>
   );
 };

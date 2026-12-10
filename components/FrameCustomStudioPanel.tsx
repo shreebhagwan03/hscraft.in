@@ -13,6 +13,11 @@ import {
   ZoomIn,
   ZoomOut,
   Images,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  RotateCcw,
 } from 'lucide-react';
 import { compressImageToDataUrl } from '@/lib/photo-utils';
 import { sounds } from '@/lib/audio';
@@ -32,6 +37,7 @@ export interface FrameCollagePhoto {
   id: string;
   src: string;
   zoom: number;
+  pan?: { x: number; y: number };
 }
 
 export type CollageLayoutMode = 'grid' | 'mosaic' | 'polaroid';
@@ -46,6 +52,9 @@ interface FrameCustomStudioPanelProps {
   textLayers: CustomTextLayer[];
   setTextLayers: React.Dispatch<React.SetStateAction<CustomTextLayer[]>>;
   onSyncPrimaryPhoto: (dataUrl: string) => void;
+  maxGridPhotos?: number;
+  selectedSlotIndex?: number | null;
+  onSelectSlotIndex?: (idx: number | null) => void;
 }
 
 export const FrameCustomStudioPanel: React.FC<FrameCustomStudioPanelProps> = ({
@@ -58,6 +67,9 @@ export const FrameCustomStudioPanel: React.FC<FrameCustomStudioPanelProps> = ({
   textLayers,
   setTextLayers,
   onSyncPrimaryPhoto,
+  maxGridPhotos,
+  selectedSlotIndex,
+  onSelectSlotIndex,
 }) => {
   const [nameInput, setNameInput] = React.useState(
     () => textLayers.find((l) => l.kind === 'name')?.text || ''
@@ -110,18 +122,29 @@ export const FrameCustomStudioPanel: React.FC<FrameCustomStudioPanelProps> = ({
     if (!files.length) return;
     sounds.playPop(560);
 
+    const remaining =
+      typeof maxGridPhotos === 'number' && maxGridPhotos > 1
+        ? Math.max(0, maxGridPhotos - collagePhotos.length)
+        : files.length;
+    const filesToProcess = remaining > 0 ? files.slice(0, remaining) : files.slice(0, 1);
+
     const compressedList: FrameCollagePhoto[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const src = await compressImageToDataUrl(files[i], 720, 0.84);
+    for (let i = 0; i < filesToProcess.length; i++) {
+      const src = await compressImageToDataUrl(filesToProcess[i], 640, 0.78);
       compressedList.push({
         id: `cphoto-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
         src,
         zoom: 1,
+        pan: { x: 0, y: 0 },
       });
     }
 
-    setCollagePhotos((prev) => [...prev, ...compressedList]);
-    // Also keep latest photo synced globally across customizable products
+    setCollagePhotos((prev) => {
+      const merged = [...prev, ...compressedList];
+      return typeof maxGridPhotos === 'number' && maxGridPhotos > 1
+        ? merged.slice(0, maxGridPhotos)
+        : merged;
+    });
     if (compressedList.length > 0) {
       onSyncPrimaryPhoto(compressedList[compressedList.length - 1].src);
     }
@@ -194,7 +217,11 @@ export const FrameCustomStudioPanel: React.FC<FrameCustomStudioPanelProps> = ({
             }}
           >
             <Images className="w-3.5 h-3.5 text-amber-600" />
-            <span>Frame Photos ({collagePhotos.length} added)</span>
+            <span>
+              {maxGridPhotos && maxGridPhotos > 1
+                ? `Frame Grid Photos (${collagePhotos.length} / ${maxGridPhotos} added)`
+                : `Frame Photos (${collagePhotos.length} added)`}
+            </span>
           </span>
           {collagePhotos.length > 0 && (
             <button
@@ -254,100 +281,111 @@ export const FrameCustomStudioPanel: React.FC<FrameCustomStudioPanelProps> = ({
               marginTop: 10,
             }}
           >
-            {collagePhotos.map((p, idx) => (
-              <div
-                key={p.id}
-                style={{
-                  position: 'relative',
-                  borderRadius: 8,
-                  overflow: 'hidden',
-                  border: '1.5px solid rgba(180, 140, 54, 0.35)',
-                  background: '#ffffff',
-                }}
-              >
-                <img
-                  src={p.src}
-                  alt={`Photo ${idx + 1}`}
-                  style={{
-                    width: '100%',
-                    height: 54,
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    sounds.playPop(420);
-                    setCollagePhotos((prev) => prev.filter((item) => item.id !== p.id));
-                  }}
-                  title="Remove photo"
-                  style={{
-                    position: 'absolute',
-                    top: 2,
-                    right: 2,
-                    width: 18,
-                    height: 18,
-                    borderRadius: '50%',
-                    background: 'rgba(255,255,255,0.94)',
-                    border: 'none',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    color: '#be123c',
-                  }}
-                >
-                  <Trash2 className="w-2.5 h-2.5" />
-                </button>
+            {collagePhotos.map((p, idx) => {
+              const isActive = selectedSlotIndex === idx;
+              return (
                 <div
+                  key={p.id}
+                  onClick={() => onSelectSlotIndex?.(idx)}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '2px 4px',
-                    background: '#faf8f5',
-                    borderTop: '1px solid #e7e5e4',
+                    position: 'relative',
+                    borderRadius: 8,
+                    overflow: 'hidden',
+                    border: isActive
+                      ? '2px solid #7c3aed'
+                      : '1.5px solid rgba(180, 140, 54, 0.35)',
+                    background: '#ffffff',
+                    cursor: 'pointer',
                   }}
                 >
+                  <img
+                    src={p.src}
+                    alt={`Photo ${idx + 1}`}
+                    style={{
+                      width: '100%',
+                      height: 54,
+                      objectFit: 'cover',
+                      display: 'block',
+                      transform: `translate(${p.pan?.x || 0}%, ${p.pan?.y || 0}%) scale(${p.zoom})`,
+                    }}
+                  />
                   <button
                     type="button"
-                    onClick={() =>
-                      setCollagePhotos((prev) =>
-                        prev.map((it) =>
-                          it.id === p.id
-                            ? { ...it, zoom: Math.max(0.7, Number((it.zoom - 0.15).toFixed(2))) }
-                            : it
-                        )
-                      )
-                    }
-                    title="Zoom out photo"
-                    style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 1 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sounds.playPop(420);
+                      setCollagePhotos((prev) => prev.filter((item) => item.id !== p.id));
+                    }}
+                    title="Remove photo"
+                    style={{
+                      position: 'absolute',
+                      top: 2,
+                      right: 2,
+                      width: 18,
+                      height: 18,
+                      borderRadius: '50%',
+                      background: 'rgba(255,255,255,0.94)',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      color: '#be123c',
+                    }}
                   >
-                    <ZoomOut className="w-2.5 h-2.5 text-stone-700" />
+                    <Trash2 className="w-2.5 h-2.5" />
                   </button>
-                  <span style={{ fontSize: 9, fontWeight: 800, color: '#92400e' }}>
-                    {Math.round(p.zoom * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCollagePhotos((prev) =>
-                        prev.map((it) =>
-                          it.id === p.id
-                            ? { ...it, zoom: Math.min(2.2, Number((it.zoom + 0.15).toFixed(2))) }
-                            : it
-                        )
-                      )
-                    }
-                    title="Zoom in photo"
-                    style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 1 }}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '2px 4px',
+                      background: isActive ? '#f5f3ff' : '#faf8f5',
+                      borderTop: '1px solid #e7e5e4',
+                    }}
                   >
-                    <ZoomIn className="w-2.5 h-2.5 text-stone-700" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCollagePhotos((prev) =>
+                          prev.map((it) =>
+                            it.id === p.id
+                              ? { ...it, zoom: Math.max(0.6, Number((it.zoom - 0.15).toFixed(2))) }
+                              : it
+                          )
+                        );
+                      }}
+                      title="Zoom out photo"
+                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 1 }}
+                    >
+                      <ZoomOut className="w-2.5 h-2.5 text-stone-700" />
+                    </button>
+                    <span style={{ fontSize: 9, fontWeight: 800, color: '#92400e' }}>
+                      {Math.round(p.zoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCollagePhotos((prev) =>
+                          prev.map((it) =>
+                            it.id === p.id
+                              ? { ...it, zoom: Math.min(2.5, Number((it.zoom + 0.15).toFixed(2))) }
+                              : it
+                          )
+                        );
+                      }}
+                      title="Zoom in photo"
+                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 1 }}
+                    >
+                      <ZoomIn className="w-2.5 h-2.5 text-stone-700" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ALL_PRODUCTS, Product } from '@/lib/products-data';
+import { Product, mixProductsAcrossCategories } from '@/lib/products-data';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from './ClockPhotoDialPreview';
 import { sounds } from '@/lib/audio';
@@ -35,19 +36,20 @@ interface ExhibitSlot {
 }
 
 const EXHIBIT_SLOTS: ExhibitSlot[] = [
-  { x: -330, y: -20, baseZ: -200, rotY: 18, label: 'Atelier Bay 1 • Left Wall', roomName: '24K Royal Gold Gallery', accentColor: '#d4af37' },
-  { x: 330, y: 15, baseZ: -750, rotY: -18, label: 'Atelier Bay 2 • Right Wall', roomName: 'Nordic Oak Conservatory', accentColor: '#b45309' },
-  { x: -330, y: 25, baseZ: -1300, rotY: 16, label: 'Atelier Bay 3 • Left Wall', roomName: 'Imperial Ruby Velvet Salon', accentColor: '#e11d48' },
-  { x: 0, y: -10, baseZ: -1900, rotY: 0, label: 'Center Stage • Grand Pedestal', roomName: 'Prismatic Acrylic Rotunda', accentColor: '#0284c7' },
-  { x: 330, y: -15, baseZ: -2500, rotY: -18, label: 'Atelier Bay 4 • Right Wall', roomName: 'Sapphire Celebration Salon', accentColor: '#2563eb' },
-  { x: -330, y: 20, baseZ: -3100, rotY: 16, label: 'Atelier Bay 5 • Left Wall', roomName: 'Grand Salon Double-Bevel', accentColor: '#d97706' },
-  { x: 330, y: -10, baseZ: -3700, rotY: -18, label: 'Atelier Bay 6 • Right Wall', roomName: 'Emerald Keepsake Chamber', accentColor: '#059669' },
-  { x: 0, y: 5, baseZ: -4300, rotY: 0, label: 'Grand Finale • Private Vault', roomName: 'Celestial Heritage Masterpiece', accentColor: '#f59e0b' },
+  { x: -330, y: -20, baseZ: -200, rotY: 18, label: 'Product 1 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#d4af37' },
+  { x: 330, y: 15, baseZ: -750, rotY: -18, label: 'Product 2 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#b45309' },
+  { x: -330, y: 25, baseZ: -1300, rotY: 16, label: 'Product 3 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#e11d48' },
+  { x: 0, y: -10, baseZ: -1900, rotY: 0, label: 'Product 4 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#0284c7' },
+  { x: 330, y: -15, baseZ: -2500, rotY: -18, label: 'Product 5 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#2563eb' },
+  { x: -330, y: 20, baseZ: -3100, rotY: 16, label: 'Product 6 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#d97706' },
+  { x: 330, y: -10, baseZ: -3700, rotY: -18, label: 'Product 7 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#059669' },
+  { x: 0, y: 5, baseZ: -4300, rotY: 0, label: 'Product 8 of 8', roomName: 'HSCraft Featured Collection', accentColor: '#f59e0b' },
 ];
 
 export const HomeWalkthrough3D: React.FC = () => {
   const router = useRouter();
   const { addToCart, isWishlisted, toggleWishlist, customPhoto, photoZoom, photoPan } = useCart();
+  const { products: firestoreProducts } = useCatalog();
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeMode, setActiveMode] = useState<'3d' | 'grid'>('3d');
@@ -56,8 +58,8 @@ export const HomeWalkthrough3D: React.FC = () => {
   const [addedId, setAddedId] = useState<string | null>(null);
   const lastChimeRef = useRef(-1);
 
-  // Curated 8 iconic products for the 3D walking tour
-  const tourProducts = ALL_PRODUCTS.slice(0, 8);
+  // Curated 8 mixed products across all categories for the 3D walking tour
+  const tourProducts = mixProductsAcrossCategories(firestoreProducts, 8);
 
   // Responsive mobile check
   useEffect(() => {
@@ -163,13 +165,13 @@ export const HomeWalkthrough3D: React.FC = () => {
         <div className="section-header-centered story-fade-in" style={{ marginBottom: 16 }}>
           <div className="section-number-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: '0 auto 12px' }}>
             <Compass className="w-3.5 h-3.5 text-amber-600 animate-spin-slow" />
-            <span>3D Z-Axis Depth Experience</span>
+            <span>HSCraft Featured Products</span>
           </div>
           <h2 className="section-title-luxury">
-            Walk Inside The Lumina Grand Gallery
+            Explore Our Top Custom Gifts &amp; Frames
           </h2>
           <p className="section-subtitle-luxury">
-            Scroll down to walk forward into our royal 3D gallery corridor. Artworks and luxury keepsakes glide past in genuine photorealistic depth.
+            Scroll through popular acrylic photo frames, personalized gifts, nameplates, fridge magnets, and keepsakes from HSCraft.
           </p>
         </div>
 
@@ -184,7 +186,7 @@ export const HomeWalkthrough3D: React.FC = () => {
             }}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>3D Walkthrough Mode</span>
+            <span>3D Showcase</span>
           </button>
           <button
             type="button"
@@ -195,7 +197,7 @@ export const HomeWalkthrough3D: React.FC = () => {
             }}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Standard Showcase</span>
+            <span>Grid View</span>
           </button>
         </div>
       </div>
@@ -249,7 +251,7 @@ export const HomeWalkthrough3D: React.FC = () => {
 
               <div className="pdp-3d-hud-right">
                 <span className="pdp-3d-hud-meter">
-                  Gallery Depth: {(scrollProgress * 48).toFixed(1)}m
+                  Scroll: {Math.round(scrollProgress * 100)}%
                 </span>
               </div>
             </div>
@@ -278,9 +280,9 @@ export const HomeWalkthrough3D: React.FC = () => {
                   // Camera advances forward by 4500px as user scrolls
                   const currentZ = slot.baseZ + scrollProgress * 4500;
 
-                  const xOffset = isMobile ? slot.x * 0.38 : slot.x;
-                  const yOffset = slot.y;
-                  const rotY = isMobile ? slot.rotY * 0.5 : slot.rotY;
+                  const xOffset = isMobile ? 0 : slot.x;
+                  const yOffset = isMobile ? slot.y * 0.45 : slot.y;
+                  const rotY = isMobile ? 0 : slot.rotY;
 
                   let opacity = 0;
                   let scale = 1;
@@ -355,7 +357,7 @@ export const HomeWalkthrough3D: React.FC = () => {
                             }}
                           >
                             <Sparkles className="w-3 h-3 text-amber-600" />
-                            <span>In Gallery Focus</span>
+                            <span>Featured Item</span>
                           </div>
                         )}
 
@@ -439,7 +441,7 @@ export const HomeWalkthrough3D: React.FC = () => {
                           <div className="pdp-3d-card-actions">
                             <button
                               type="button"
-                              className="pdp-3d-btn-add"
+                              className={`pdp-3d-btn-add ${isAdded ? 'added' : ''}`}
                               onClick={(e) => handleQuickAdd(item, e)}
                             >
                               {isAdded ? (
@@ -447,15 +449,19 @@ export const HomeWalkthrough3D: React.FC = () => {
                               ) : (
                                 <ShoppingBag className="w-3.5 h-3.5" />
                               )}
-                              <span>{isAdded ? 'Added ✓' : 'Add to Bag'}</span>
+                              <span>{isAdded ? 'Added' : 'Add to Cart'}</span>
                             </button>
                             <Link
                               href={`/product/${item.id}`}
-                              className="pdp-3d-btn-view"
-                              onClick={(e) => e.stopPropagation()}
-                              title="View Product Details"
+                              className="pdp-3d-btn-buy"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                sounds.playPop(560);
+                              }}
+                              title="Buy Now"
                             >
-                              <Eye className="w-3.5 h-3.5" />
+                              <span>Buy Now</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
                             </Link>
                           </div>
                         </div>
@@ -469,16 +475,16 @@ export const HomeWalkthrough3D: React.FC = () => {
               <div className="pdp-3d-walk-guide">
                 {scrollProgress < 0.92 ? (
                   <div className="pdp-3d-scroll-hint">
-                    <span className="pdp-3d-footprint-icon">👣</span>
-                    <span>Scroll down to continue walking into the gallery</span>
+                    <span className="pdp-3d-footprint-icon">✨</span>
+                    <span>Scroll down to browse more HSCraft products</span>
                     <ChevronDown className="w-4 h-4 animate-bounce text-amber-600" />
                   </div>
                 ) : (
                   <div className="pdp-3d-end-banner">
                     <Sparkles className="w-4 h-4 text-amber-500" />
-                    <span>You have walked through all 8 Grand Gallery Masterpieces</span>
+                    <span>Explore all custom frames, gifts, and keepsakes in our store</span>
                     <Link href="/shop" className="pdp-3d-end-link">
-                      <span>Explore Boutique Catalog</span>
+                      <span>View All Products</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
@@ -579,18 +585,31 @@ export const HomeWalkthrough3D: React.FC = () => {
                       {itemDiscount > 0 && <span className="save-tag">Save {itemDiscount}%</span>}
                     </div>
 
-                    <button
-                      type="button"
-                      className="pdp-rec-btn-add"
-                      onClick={(e) => handleQuickAdd(item, e)}
-                    >
-                      {isAdded ? (
-                        <Check className="w-3.5 h-3.5" />
-                      ) : (
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isAdded ? 'Added ✓' : 'Add to Bag'}</span>
-                    </button>
+                    <div className="pdp-rec-actions">
+                      <button
+                        type="button"
+                        className={`pdp-rec-btn-add ${isAdded ? 'added' : ''}`}
+                        onClick={(e) => handleQuickAdd(item, e)}
+                      >
+                        {isAdded ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isAdded ? 'Added' : 'Add to Cart'}</span>
+                      </button>
+                      <Link
+                        href={`/product/${item.id}`}
+                        className="pdp-rec-btn-buy"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sounds.playPop(560);
+                        }}
+                      >
+                        <span>Buy Now</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
               );

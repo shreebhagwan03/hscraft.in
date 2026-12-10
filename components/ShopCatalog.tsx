@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { sounds } from '@/lib/audio';
 import {
   Sparkles,
@@ -30,75 +31,7 @@ interface ProductItem {
 export const ShopCatalog: React.FC<{ onCustomizeFrame: () => void }> = ({ onCustomizeFrame }) => {
   const router = useRouter();
   const { addToCart, toggleWishlist, isWishlisted } = useCart();
-
-  const products: ProductItem[] = [
-    {
-      id: 'prod-royal-frame',
-      title: 'Royal Champagne 3D Floating Frame',
-      category: 'Bespoke Memories',
-      price: 4499,
-      originalPrice: 5999,
-      image: '/assets/products/royal-gold-frame.jpg',
-      badge: 'Bestseller Atelier',
-      rating: 5.0,
-      reviews: 142,
-    },
-    {
-      id: 'prod-crystal-cube',
-      title: 'Starlight Crystal Laser Memory Cube',
-      category: 'Optical Keepsakes',
-      price: 3499,
-      originalPrice: 4299,
-      image: '/assets/products/crystal-memory-cube.jpg',
-      badge: 'Prismatic Glow',
-      rating: 4.9,
-      reviews: 98,
-    },
-    {
-      id: 'prod-gift-hamper',
-      title: 'Imperial Velvet Surprise Chest',
-      category: 'Luxury Unboxing',
-      price: 2999,
-      originalPrice: 3899,
-      image: '/assets/products/velvet-gift-hamper.jpg',
-      badge: 'Twin Ribbon Bow',
-      rating: 4.9,
-      reviews: 115,
-    },
-    {
-      id: 'prod-mecha-toy',
-      title: 'Mecha Bear Collector Art Figurine',
-      category: 'Designer Toys',
-      price: 3999,
-      originalPrice: 4999,
-      image: '/assets/products/art-toy-collector.jpg',
-      badge: 'Limited Edition',
-      rating: 5.0,
-      reviews: 84,
-    },
-    {
-      id: 'prod-oak-frame',
-      title: 'Nordic Warm Oak Floating Frame',
-      category: 'Organic Minimalist',
-      price: 3999,
-      originalPrice: 4899,
-      image: '/assets/products/scandi-oak-frame.jpg',
-      badge: 'Natural Woodgrain',
-      rating: 4.8,
-      reviews: 73,
-    },
-    {
-      id: 'prod-rosette-chest',
-      title: 'Celestial Rosette Surprise Box',
-      category: 'Unboxing Delight',
-      price: 2799,
-      originalPrice: 3499,
-      image: '/assets/products/rosette-gift-chest.jpg',
-      badge: 'Handcrafted Silk',
-      rating: 4.9,
-      reviews: 62,
-    },
-  ];
+  const { products } = useCatalog();
 
   return (
     <section className="atelier-section-luxury">

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function ContactPage() {
-  const [orderId, setOrderId] = useState('LUMINA-2026');
+  const [orderId, setOrderId] = useState('HSCRAFT-2026');
   const [trackedOrder, setTrackedOrder] = useState<any>(null);
   const [formSent, setFormSent] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -27,10 +27,10 @@ export default function ContactPage() {
     e.preventDefault();
     sounds.playChime();
     setTrackedOrder({
-      id: orderId || 'LUMINA-2026',
+      id: orderId || 'HSCRAFT-2026',
       product: 'Royal Champagne 3D Floating Frame (Portrait 12"x16")',
       destination: 'Bengaluru, Karnataka',
-      estDelivery: 'Within 48 Hours via Air Express',
+      estDelivery: 'Within 48 Hours via Express Delivery',
       step: 3,
     });
   };
@@ -48,8 +48,8 @@ export default function ContactPage() {
       a: 'You can upload any JPG, PNG, or WebP photo directly from your smartphone, camera, or computer. Our WebGL engine automatically optimizes the aspect ratio, resolution, and applies realistic optical glass reflection depth.',
     },
     {
-      q: 'How fast is Pan-India air shipping?',
-      a: 'Orders are mastercrafted and inspected within 24–48 hours at our atelier. Once dispatched via our insured air courier partners (BlueDart / Delhivery Air), delivery takes 2–3 business days across all metro and tier-1/2 cities.',
+      q: 'How fast is Pan-India delivery?',
+      a: 'Orders are crafted and inspected within 24–48 hours. Once dispatched via our insured courier partners (BlueDart / Delhivery), delivery takes 2–3 business days across all metro and tier-1/2 cities.',
     },
     {
       q: 'What is your 100% Break-Proof Guarantee?',
@@ -57,7 +57,7 @@ export default function ContactPage() {
     },
     {
       q: 'Does each gift box come with complimentary gift wrapping?',
-      a: 'Yes! Every creation from LUMINA 3D is shipped in our signature champagne presentation box with gold satin ribbon and an optional custom message wax seal.',
+      a: 'Yes! Every creation from HSCraft 3D is shipped in our signature champagne presentation box with gold satin ribbon and an optional custom message wax seal.',
     },
   ];
 
@@ -91,7 +91,7 @@ export default function ContactPage() {
           <form onSubmit={handleTrack} className="tracker-search-form">
             <input
               type="text"
-              placeholder="e.g. LUMINA-2026 or LUMINA-8492"
+              placeholder="e.g. HSCRAFT-2026 or HSCRAFT-8492"
               value={orderId}
               onChange={(e) => setOrderId(e.target.value)}
               className="tracker-input"
@@ -145,7 +145,7 @@ export default function ContactPage() {
 
                 <div className="step-item">
                   <div className="step-circle">4</div>
-                  <span className="step-label">Air Courier Dispatch</span>
+                  <span className="step-label">Courier Dispatch</span>
                 </div>
               </div>
             </div>
@@ -168,7 +168,7 @@ export default function ContactPage() {
                 <Mail className="w-5 h-5 text-amber-600 mr-3" />
                 <div>
                   <strong>Email Concierge:</strong>
-                  <p>atelier@lumina3d.in (Replies within 1 hour)</p>
+                  <p>atelier@hscraft.in (Replies within 1 hour)</p>
                 </div>
               </div>
 
@@ -184,7 +184,7 @@ export default function ContactPage() {
                 <MapPin className="w-5 h-5 text-amber-600 mr-3" />
                 <div>
                   <strong>Atelier Studios & Gallery:</strong>
-                  <p>LUMINA Atelier Building, Indiranagar, Bengaluru, KA 560038</p>
+                  <p>HSCraft Atelier Building, Indiranagar, Bengaluru, KA 560038</p>
                 </div>
               </div>
 

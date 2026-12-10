@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
-import { recordOrderFromCart } from '@/admin/admin-store';
+import { useCatalog } from '@/context/CatalogContext';
+import { saveOrderToFirestore } from '@/lib/firebase-orders';
 import { sounds } from '@/lib/audio';
 import {
   X,
@@ -42,24 +43,29 @@ export const CartDrawer: React.FC = () => {
     totalPrice,
     coins,
     redeemCoins,
+    clearCart,
   } = useCart();
+  const { settings } = useCatalog();
 
   const [useCoinsDiscount, setUseCoinsDiscount] = useState(false);
 
   // Coins can be applied up to 100% of the cart value (1 Coin = ₹1)
   const maxRedeemableCoins = Math.min(coins, totalPrice);
   const finalPrice = useCoinsDiscount ? Math.max(0, totalPrice - maxRedeemableCoins) : totalPrice;
-  const cashbackCoins = Math.round(finalPrice * 0.10);
+  const cashbackRate = Math.max(0, Number(settings.cashbackPercent || 10)) / 100;
+  const cashbackCoins = Math.round(finalPrice * cashbackRate);
 
   const handleCheckout = () => {
     sounds.playChime();
     const redeemed = useCoinsDiscount && maxRedeemableCoins > 0 ? maxRedeemableCoins : 0;
+    const cartSnapshot = [...cart];
     if (redeemed > 0) {
       redeemCoins(redeemed);
     }
-    if (cart.length > 0) {
-      recordOrderFromCart(cart, totalPrice, redeemed, finalPrice);
+    if (cartSnapshot.length > 0) {
+      saveOrderToFirestore(cartSnapshot, totalPrice, redeemed, finalPrice).catch(() => {});
     }
+    clearCart();
     fireConfetti({
       particleCount: 120,
       spread: 90,
@@ -140,7 +146,7 @@ export const CartDrawer: React.FC = () => {
         {/* Footer Subtotal, Coins & Checkout */}
         {cart.length > 0 && (
           <div className="cart-footer-luxury">
-            {/* Lumina Coins Wallet Integration */}
+            {/* HSCraft Coins Wallet Integration */}
             <div className="cart-coins-redemption-box">
               <div className="coins-box-top">
                 <div className="coins-balance-pill">
@@ -169,7 +175,7 @@ export const CartDrawer: React.FC = () => {
                 </label>
               ) : (
                 <span className="coins-earn-hint">
-                  🪙 Earn 10% Lumina Coins on this order to spend on yourself or gift to friends!
+                  🪙 Earn 10% HSCraft Coins on this order to spend on yourself or gift to friends!
                 </span>
               )}
               <div style={{ fontSize: 11, color: '#78716c', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -200,10 +206,10 @@ export const CartDrawer: React.FC = () => {
 
             <div className="cart-cashback-callout">
               <Sparkles className="w-3.5 h-3.5 text-amber-500 mr-1" />
-              <span>You will earn <strong>+{cashbackCoins} Lumina Coins</strong> on this order</span>
+              <span>You will earn <strong>+{cashbackCoins} HSCraft Coins</strong> on this order</span>
             </div>
 
-            <p className="shipping-note">Complimentary insured Pan-India air shipping included.</p>
+            <p className="shipping-note">Complimentary insured Pan-India delivery included.</p>
 
             <button className="btn-checkout-luxury" onClick={handleCheckout}>
               <Sparkles className="w-4 h-4" />
@@ -227,7 +233,7 @@ export const CartDrawer: React.FC = () => {
             </p>
             <div className="coins-reward-celebrate">
               <Coins className="w-5 h-5 text-amber-500" />
-              <span>+{cashbackCoins} Lumina Coins added to your wallet!</span>
+              <span>+{cashbackCoins} HSCraft Coins added to your wallet!</span>
             </div>
             <div className="trust-row-modal">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />

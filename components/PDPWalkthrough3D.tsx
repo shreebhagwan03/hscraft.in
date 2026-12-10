@@ -201,7 +201,7 @@ export const PDPWalkthrough3D: React.FC<PDPWalkthrough3DProps> = ({
             <span>3D Z-Axis Tunnel Walkthrough</span>
           </div>
           <h2 className="pdp-3d-title">
-            Walk Inside The Lumina Gallery
+            Walk Inside The HSCraft Gallery
           </h2>
           <p className="pdp-3d-subtitle">
             Scroll down to walk forward into the 3D gallery aisle. Artworks glide past your eyes in real depth.

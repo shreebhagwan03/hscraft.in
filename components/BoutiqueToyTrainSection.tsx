@@ -548,7 +548,7 @@ export const BoutiqueToyTrainSection: React.FC = () => {
             }}
           >
             <Bot style={{ width: 12, height: 12, color: '#b45309' }} />
-            <span>Section 05 • The Collector Toy Train Express</span>
+            <span>Custom Toy Collection</span>
           </div>
 
           <h2
@@ -722,7 +722,7 @@ export const BoutiqueToyTrainSection: React.FC = () => {
                     boxShadow: '0 2px 6px rgba(0,0,0,0.6)',
                   }}
                 >
-                  LUMINA 01 • ROYAL EXPRESS
+                  HSCRAFT 01 • ROYAL EXPRESS
                 </div>
               </div>
 

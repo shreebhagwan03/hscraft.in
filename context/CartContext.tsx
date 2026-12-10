@@ -12,6 +12,8 @@ export interface CartItem {
     size?: string;
     price: number;
     image: string;
+    framedImage?: string;
+    originalPhotos?: string[];
     quantity: number;
 }
 
@@ -47,6 +49,8 @@ interface CartContextType {
     toggleAudio: () => void;
     addCoins: (amount: number, description: string) => void;
     sendCoins: (recipient: string, recipientName: string, amount: number, note?: string) => boolean;
+    receiveGiftCoins: (giftId: string, amount: number, senderName?: string, note?: string) => boolean;
+    hasClaimedGift: (giftId: string) => boolean;
     redeemCoins: (amount: number) => boolean;
     totalCount: number;
     totalPrice: number;
@@ -73,7 +77,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             id: 'tx-welcome-01',
             type: 'earned',
             amount: 500,
-            description: 'Lumina Atelier Welcome Gift Bonus',
+            description: 'HSCraft Atelier Welcome Gift Bonus',
             date: '25 Nov 2026',
         },
         {
@@ -94,45 +98,32 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Initial load from localStorage
     useEffect(() => {
         try {
-            const savedCart = localStorage.getItem('lumina_cart_3d');
+            const savedCart = localStorage.getItem('hscraft_cart_3d');
             if (savedCart) {
                 setCart(JSON.parse(savedCart));
-            } else {
-                setCart([
-                    {
-                        id: 'royal-frame-sample',
-                        title: 'Royal Champagne Floating Frame',
-                        category: 'Bespoke Memories',
-                        variant: 'Satin Champagne Gold',
-                        size: 'Portrait 12"x16"',
-                        price: 4499,
-                        image: '/assets/products/royal-gold-frame.jpg',
-                        quantity: 1
-                    }
-                ]);
             }
 
-            const savedWishlist = localStorage.getItem('lumina_wishlist_3d');
+            const savedWishlist = localStorage.getItem('hscraft_wishlist_3d');
             if (savedWishlist) {
                 setWishlist(JSON.parse(savedWishlist));
             }
 
-            const savedCoins = localStorage.getItem('lumina_coins_balance');
+            const savedCoins = localStorage.getItem('hscraft_coins_balance');
             if (savedCoins !== null) {
                 setCoins(Number(savedCoins));
             }
 
-            const savedTxs = localStorage.getItem('lumina_coin_transactions');
+            const savedTxs = localStorage.getItem('hscraft_coin_transactions');
             if (savedTxs) {
                 setCoinTransactions(JSON.parse(savedTxs));
             }
 
-            const savedPhoto = localStorage.getItem('lumina_custom_photo_v1');
+            const savedPhoto = localStorage.getItem('hscraft_custom_photo_v1');
             if (savedPhoto) {
                 setCustomPhoto(savedPhoto);
             }
 
-            const savedTransform = localStorage.getItem('lumina_photo_transform_v1');
+            const savedTransform = localStorage.getItem('hscraft_photo_transform_v1');
             if (savedTransform) {
                 const parsed = JSON.parse(savedTransform);
                 if (typeof parsed.zoom === 'number') setPhotoZoom(parsed.zoom);
@@ -145,37 +136,42 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     }, []);
 
-    // Save to localStorage
+    // Save to localStorage (with quota fallback for large multi-photo orders)
     useEffect(() => {
         try {
-            localStorage.setItem('lumina_cart_3d', JSON.stringify(cart));
-        } catch {}
+            localStorage.setItem('hscraft_cart_3d', JSON.stringify(cart));
+        } catch {
+            try {
+                const compactCart = cart.map(({ originalPhotos, ...rest }) => rest);
+                localStorage.setItem('hscraft_cart_3d', JSON.stringify(compactCart));
+            } catch {}
+        }
     }, [cart]);
 
     useEffect(() => {
         try {
-            localStorage.setItem('lumina_wishlist_3d', JSON.stringify(wishlist));
+            localStorage.setItem('hscraft_wishlist_3d', JSON.stringify(wishlist));
         } catch {}
     }, [wishlist]);
 
     useEffect(() => {
         try {
-            localStorage.setItem('lumina_coins_balance', String(coins));
+            localStorage.setItem('hscraft_coins_balance', String(coins));
         } catch {}
     }, [coins]);
 
     useEffect(() => {
         try {
-            localStorage.setItem('lumina_coin_transactions', JSON.stringify(coinTransactions));
+            localStorage.setItem('hscraft_coin_transactions', JSON.stringify(coinTransactions));
         } catch {}
     }, [coinTransactions]);
 
     useEffect(() => {
         try {
             if (customPhoto) {
-                localStorage.setItem('lumina_custom_photo_v1', customPhoto);
+                localStorage.setItem('hscraft_custom_photo_v1', customPhoto);
             } else {
-                localStorage.removeItem('lumina_custom_photo_v1');
+                localStorage.removeItem('hscraft_custom_photo_v1');
             }
         } catch {}
     }, [customPhoto]);
@@ -183,7 +179,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     useEffect(() => {
         try {
             localStorage.setItem(
-                'lumina_photo_transform_v1',
+                'hscraft_photo_transform_v1',
                 JSON.stringify({ zoom: photoZoom, pan: photoPan })
             );
         } catch {}
@@ -228,7 +224,48 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             amount,
             description: `Gifted to ${recipientName || recipient}`,
             recipientOrSender: recipient,
-            note: note || 'Enjoy this Lumina Gift Coin balance for your celebration!',
+            note: note || 'Enjoy this HSCraft Gift Coin balance for your celebration!',
+            date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+        };
+        setCoinTransactions(prev => [newTx, ...prev]);
+        return true;
+    };
+
+    const hasClaimedGift = (giftId: string): boolean => {
+        if (!giftId || typeof window === 'undefined') return false;
+        try {
+            const raw = localStorage.getItem('hscraft_claimed_gifts_v1');
+            const claimedIds: string[] = raw ? JSON.parse(raw) : [];
+            return Array.isArray(claimedIds) && claimedIds.includes(giftId);
+        } catch {
+            return false;
+        }
+    };
+
+    const receiveGiftCoins = (giftId: string, amount: number, senderName?: string, note?: string): boolean => {
+        if (amount <= 0) return false;
+        if (giftId && hasClaimedGift(giftId)) return false;
+
+        if (giftId && typeof window !== 'undefined') {
+            try {
+                const raw = localStorage.getItem('hscraft_claimed_gifts_v1');
+                const claimedIds: string[] = raw ? JSON.parse(raw) : [];
+                const nextIds = Array.isArray(claimedIds) ? [...claimedIds, giftId] : [giftId];
+                localStorage.setItem('hscraft_claimed_gifts_v1', JSON.stringify(nextIds));
+            } catch {
+                // ignore storage write errors
+            }
+        }
+
+        sounds.playChime();
+        setCoins(prev => prev + amount);
+        const newTx: CoinTransaction = {
+            id: `tx-${Date.now()}`,
+            type: 'received',
+            amount,
+            description: senderName ? `Gift received from ${senderName}` : 'Gift Coins Claimed',
+            recipientOrSender: senderName || 'Friend',
+            note: note || 'Claimed via WhatsApp Coin Gift link. Remaining coins stay in your wallet!',
             date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
         };
         setCoinTransactions(prev => [newTx, ...prev]);
@@ -252,7 +289,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const addToCart = (product: Omit<CartItem, 'quantity'> & { quantity?: number }) => {
         sounds.playChime();
-        // Automatically award 10% cashback in Lumina Gift Coins as customer shops!
+        // Automatically award 10% cashback in HSCraft Gift Coins as customer shops!
         const earnedReward = Math.max(50, Math.round(product.price * 0.1));
         addCoins(earnedReward, `Earned 10% Cashback on ${product.title}`);
 
@@ -354,6 +391,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 toggleAudio,
                 addCoins,
                 sendCoins,
+                receiveGiftCoins,
+                hasClaimedGift,
                 redeemCoins,
                 totalCount,
                 totalPrice,

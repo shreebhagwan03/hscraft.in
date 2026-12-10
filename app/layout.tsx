@@ -1,15 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { CartProvider } from '@/context/CartContext';
+import { CatalogProvider } from '@/context/CatalogContext';
 import { StorefrontChrome } from '@/components/StorefrontChrome';
 
 export const metadata: Metadata = {
-  title: 'LUMINA 3D ATELIER | Luxury Floating Memories, Bespoke Frames & Collector Art',
+  title: 'HSCraft 3D Atelier | Luxury Floating Memories, Bespoke Frames & Collector Art',
   description: 'Ultra-fast luxury 3D e-commerce boutique for customized floating photo frames, surprise gift unboxers, and 360 animated designer art.',
+  icons: {
+    icon: '/logo.png',
+    apple: '/logo.png',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'LUMINA 3D',
+    title: 'HSCraft 3D',
   },
 };
 
@@ -52,9 +57,11 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <CartProvider>
-          <StorefrontChrome>{children}</StorefrontChrome>
-        </CartProvider>
+        <CatalogProvider>
+          <CartProvider>
+            <StorefrontChrome>{children}</StorefrontChrome>
+          </CartProvider>
+        </CatalogProvider>
       </body>
     </html>
   );

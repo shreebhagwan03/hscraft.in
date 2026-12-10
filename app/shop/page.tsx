@@ -1,6 +1,5 @@
 import React, { Suspense } from 'react';
 import { ShopClient } from './ShopClient';
-import { CATEGORIES, ALL_PRODUCTS } from '@/lib/products-data';
 
 interface PageProps {
   searchParams?: { [key: string]: string | string[] | undefined };
@@ -20,8 +19,8 @@ export default function ShopPage({ searchParams }: PageProps) {
     >
       <ShopClient
         initialCategory={categoryParam}
-        categories={CATEGORIES}
-        products={ALL_PRODUCTS}
+        categories={[]}
+        products={[]}
       />
     </Suspense>
   );

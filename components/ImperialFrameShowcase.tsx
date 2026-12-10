@@ -2,10 +2,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { HomeCategoriesSection } from '@/components/HomeCategoriesSection';
 import { sounds } from '@/lib/audio';
 import {
@@ -22,6 +24,7 @@ import {
   ShieldCheck,
   Truck,
   RotateCcw,
+  Gift,
 } from 'lucide-react';
 
 if (typeof window !== 'undefined') {
@@ -60,134 +63,199 @@ export interface FrameProduct {
   finishType: 'gold' | 'oak' | 'obsidian' | 'acrylic' | 'filigree' | 'rosegold' | 'celestial';
 }
 
-export const REAL_FRAMES: FrameProduct[] = [
+const FRAME_STYLE_PRESETS: Array<
+  Pick<FrameProduct, 'accentColor' | 'borderStyle' | 'matColor' | 'finishType'>
+> = [
   {
-    id: 'frame-nordic-oak',
-    title: 'Nordic Scandi Natural Grain Warm Oak Frame',
-    finish: 'Sustainably Harvested Nordic White Oak',
-    photoUrl: '/assets/products/scandi-oak-frame.jpg',
-    fallbackPhoto: '/assets/products/couple-portrait.jpg',
-    price: 3499,
-    originalPrice: 4299,
-    tag: 'Organic Minimalist',
-    specs: 'Natural Wax Seal • Tactile Wood Grain • Shadowbox Depth',
-    dimensions: '12 × 16 in (30 × 40 cm)',
-    description:
-      'Precision milled from seasoned Scandinavian white oak. Features a recessed shadowbox profile that lends natural warmth and subtle organic texture to any living space.',
     accentColor: '#b88652',
     borderStyle: 'linear-gradient(135deg, #c49a6c 0%, #a47148 40%, #85532d 75%, #b28358 100%)',
     matColor: '#faf7f2',
     finishType: 'oak',
   },
   {
-    id: 'frame-royal-gold',
-    title: 'The Royal Champagne 24K Gold Floating Frame',
-    finish: '24K Hand-Beveled Gold Leaf on Solid Brass',
-    photoUrl: '/assets/products/royal-gold-frame.jpg',
-    fallbackPhoto: '/assets/products/couple-portrait.jpg',
-    price: 4499,
-    originalPrice: 5999,
-    tag: 'Signature Heirloom',
-    specs: 'Dual Optical Glass • Anti-Reflective Tru-Vue • Archival Grade',
-    dimensions: '16 × 20 in (40 × 50 cm)',
-    description:
-      'Individually burnished with genuine 24K gold foil by master gilders. Your cherished portrait floats suspended between two sheets of crystal-clear museum glass with zero shadow distortion.',
     accentColor: '#d4af37',
     borderStyle: 'linear-gradient(135deg, #f5d061 0%, #d4af37 35%, #aa771c 70%, #d4af37 100%)',
     matColor: '#fcfbf7',
     finishType: 'gold',
   },
   {
-    id: 'frame-obsidian-noir',
-    title: 'Imperial Obsidian Noir Anodized Aluminum Frame',
-    finish: 'Matte Charcoal Obsidian Brushed Metal',
-    photoUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80',
-    fallbackPhoto: '/assets/products/couple-portrait.jpg',
-    price: 3999,
-    originalPrice: 4999,
-    tag: 'Contemporary Modern',
-    specs: 'Chamfered Hairline Edge • Anti-Glare Glazing • 100-Yr Archival',
-    dimensions: '16 × 20 in (40 × 50 cm)',
-    description:
-      'Engineered from aerospace-grade aluminum with a deep charcoal matte anodized finish. Features a micro-beveled rim that creates intense visual contrast for fine-art portraits.',
     accentColor: '#262626',
     borderStyle: 'linear-gradient(135deg, #44403c 0%, #1c1917 50%, #292524 100%)',
     matColor: '#f5f5f4',
     finishType: 'obsidian',
   },
   {
-    id: 'frame-optical-acrylic',
-    title: 'Floating Prismatic Acrylic Standoff Frame',
-    finish: 'Diamond-Polished Lucite Acrylic & Brass Standoffs',
-    photoUrl: '/assets/products/unboxing-moment.jpg',
-    fallbackPhoto: '/assets/products/couple-portrait.jpg',
-    price: 3299,
-    originalPrice: 3999,
-    tag: 'Zero-Gravity Float',
-    specs: 'Diamond-Beveled Edge • Knurled Brass Pins • 99.8% Clarity',
-    dimensions: '11 × 14 in (28 × 35 cm)',
-    description:
-      'Two heavy 8mm slabs of cast optical acrylic clamped with four solid brass knurled standoff pins. Your photo hovers 2 inches off the wall in pristine clarity.',
     accentColor: '#0284c7',
     borderStyle: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(224,242,254,0.7) 50%, rgba(255,255,255,0.9) 100%)',
     matColor: 'transparent',
     finishType: 'acrylic',
   },
   {
-    id: 'frame-antique-filigree',
-    title: 'Florentine Antique Heritage Filigree Frame',
-    finish: 'Cast Vintage Brass with Hand-Rubbed Amber Patina',
-    photoUrl: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&auto=format&fit=crop&q=80',
-    fallbackPhoto: '/assets/products/royal-gold-frame.jpg',
-    price: 4999,
-    originalPrice: 6499,
-    tag: 'Vintage Baroque',
-    specs: 'Embossed Floral Relief • Heavy Cast Weight • Archival Velvet Back',
-    dimensions: '14 × 18 in (35 × 45 cm)',
-    description:
-      'Cast with classical Renaissance filigree motifs and finished with warm amber antiquing paste. A timeless heirloom designed to showcase life’s grandest milestones.',
     accentColor: '#c59b27',
     borderStyle: 'linear-gradient(135deg, #e6ca65 0%, #aa820a 35%, #664d00 70%, #d4af37 100%)',
     matColor: '#fefce8',
     finishType: 'filigree',
   },
   {
-    id: 'frame-rose-gold',
-    title: 'Atelier Rose Gold Satin Keepsake Frame',
-    finish: '18K Rose Gold Satin Electroplate',
-    photoUrl: '/assets/products/couple-portrait.jpg',
-    fallbackPhoto: '/assets/products/royal-gold-frame.jpg',
-    price: 4199,
-    originalPrice: 5199,
-    tag: 'Anniversary Special',
-    specs: 'Subtle Pink Specular Sheen • Beveled Cotton Mat • Dual Glass',
-    dimensions: '12 × 16 in (30 × 40 cm)',
-    description:
-      'A romantic, warm blush gold finish achieved through genuine 18K rose gold electroplating and hand-brushed satin graining. Perfect for commemorating weddings and milestone anniversaries.',
     accentColor: '#e0a899',
     borderStyle: 'linear-gradient(135deg, #fbcfe8 0%, #e0a899 40%, #be185d 75%, #f472b6 100%)',
     matColor: '#fff1f2',
     finishType: 'rosegold',
   },
   {
-    id: 'frame-celestial-backlit',
-    title: 'Celestial Starlight Ambient Halo Backlit Frame',
-    finish: 'Deep Archival Shadowbox with 2700K Warm LED Halo',
-    photoUrl: '/assets/products/crystal-memory-cube.jpg',
-    fallbackPhoto: '/assets/products/couple-portrait.jpg',
-    price: 5499,
-    originalPrice: 6999,
-    tag: 'Illuminated Art Piece',
-    specs: 'Warm Museum Glow • Concealed USB-C Battery • Touch Dimmer',
-    dimensions: '16 × 24 in (40 × 60 cm)',
-    description:
-      'Features a hidden perimeter halo of 2700K high-CRI LEDs that casts a warm, ethereal museum glow against your wall, turning your living room into a private art gallery at night.',
     accentColor: '#f59e0b',
     borderStyle: 'linear-gradient(135deg, #fde68a 0%, #f59e0b 50%, #78350f 100%)',
     matColor: '#fffbeb',
     finishType: 'celestial',
   },
 ];
+
+export const REAL_FRAMES: FrameProduct[] = [];
+
+const SideSuspendedColumn: React.FC<{
+  side: 'left' | 'right';
+  items: FrameProduct[];
+  columnRef?: React.RefObject<HTMLDivElement>;
+}> = ({ side, items, columnRef }) => {
+  if (items.length === 0) return null;
+  const topItem = items[0];
+  const bottomItem = items[1];
+  const isLeft = side === 'left';
+
+  return (
+    <div
+      ref={columnRef}
+      className="side-items-rail"
+      style={{
+        position: 'absolute',
+        ...(isLeft
+          ? { left: 'max(14px, calc((100vw - min(1100px, 92vw)) / 2 - 128px))' }
+          : { right: 'max(14px, calc((100vw - min(1100px, 92vw)) / 2 - 128px))' }),
+        top: 2,
+        zIndex: 15,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 18,
+      }}
+    >
+      {topItem && (
+        <div
+          className={isLeft ? 'side-hanging-gift' : 'side-hanging-gift-alt'}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+        >
+          <div style={{ width: 14, height: 6, background: 'linear-gradient(180deg, #d4af37, #78350f)', borderRadius: '0 0 3px 3px' }} />
+          <div
+            style={{
+              width: 2,
+              height: isLeft ? 42 : 50,
+              background: 'linear-gradient(180deg, #d4af37 0%, #aa771c 50%, #fef08a 100%)',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+            }}
+          />
+          <Link
+            href={`/product/${topItem.id}`}
+            className="side-item-glow-card"
+            style={{
+              width: 102,
+              padding: '7px 7px 9px',
+              borderRadius: 14,
+              background: 'rgba(255, 255, 255, 0.96)',
+              backdropFilter: 'blur(10px)',
+              border: `1.5px solid ${isLeft ? 'rgba(212, 175, 55, 0.45)' : 'rgba(236, 72, 153, 0.45)'}`,
+              boxShadow: isLeft
+                ? '0 12px 28px rgba(180, 140, 54, 0.22), 0 3px 6px rgba(0,0,0,0.06)'
+                : '0 12px 28px rgba(236, 72, 153, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              textDecoration: 'none',
+            }}
+          >
+            <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative', background: '#ffffff', padding: 4, boxSizing: 'border-box' }}>
+              <img src={topItem.photoUrl} alt={topItem.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 3,
+                  left: 3,
+                  background: isLeft ? '#e11d48' : '#db2777',
+                  color: '#fff',
+                  fontSize: 8.5,
+                  fontWeight: 800,
+                  padding: '2px 5px',
+                  borderRadius: 4,
+                }}
+              >
+                {topItem.tag.slice(0, 8)}
+              </span>
+            </div>
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2, maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {topItem.title}
+            </span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: isLeft ? '#b45309' : '#be185d' }}>
+              ₹{topItem.price.toLocaleString('en-IN')}
+            </span>
+          </Link>
+        </div>
+      )}
+
+      {bottomItem && (
+        <div
+          className={isLeft ? 'side-float-toy' : 'side-float-crystal'}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+        >
+          <Link
+            href={`/product/${bottomItem.id}`}
+            className="side-item-glow-card"
+            style={{
+              width: 102,
+              padding: '7px 7px 9px',
+              borderRadius: 14,
+              background: 'rgba(255, 255, 255, 0.96)',
+              backdropFilter: 'blur(10px)',
+              border: `1.5px solid ${isLeft ? 'rgba(56, 189, 248, 0.45)' : 'rgba(234, 179, 8, 0.45)'}`,
+              boxShadow: isLeft
+                ? '0 12px 28px rgba(56, 189, 248, 0.22), 0 3px 6px rgba(0,0,0,0.06)'
+                : '0 12px 28px rgba(234, 179, 8, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              textDecoration: 'none',
+            }}
+          >
+            <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative', background: '#ffffff', padding: 4, boxSizing: 'border-box' }}>
+              <img src={bottomItem.photoUrl} alt={bottomItem.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 3,
+                  left: 3,
+                  background: isLeft ? '#0284c7' : '#ca8a04',
+                  color: '#fff',
+                  fontSize: 8.5,
+                  fontWeight: 800,
+                  padding: '2px 5px',
+                  borderRadius: 4,
+                }}
+              >
+                {bottomItem.tag.slice(0, 8)}
+              </span>
+            </div>
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2, maxWidth: 88, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {bottomItem.title}
+            </span>
+            <span style={{ fontSize: 10, fontWeight: 800, color: isLeft ? '#0284c7' : '#a16207' }}>
+              ₹{bottomItem.price.toLocaleString('en-IN')}
+            </span>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+};
 
 // Reusable Realistic Interlocking 3D Hanging Chain Column
 const HangingChainColumn: React.FC<{ linkCount?: number }> = ({ linkCount = 5 }) => {
@@ -245,6 +313,7 @@ const HangingChainColumn: React.FC<{ linkCount?: number }> = ({ linkCount = 5 })
 // SHARED FULL-SCREEN GALLERY STAGE (3D RUNWAY + HUD + PILLS)
 // ========================================================
 interface GalleryStageProps {
+  frames: FrameProduct[];
   activeFrameIndex: number;
   setActiveFrameIndex: (idx: number) => void;
   activeFrameIndexRef: React.MutableRefObject<number>;
@@ -257,6 +326,7 @@ interface GalleryStageProps {
 }
 
 const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
+  frames,
   activeFrameIndex,
   setActiveFrameIndex,
   activeFrameIndexRef,
@@ -267,11 +337,65 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
   handleAddActiveToCart,
   isAddedToCart,
 }) => {
-  const activeProduct = REAL_FRAMES[activeFrameIndex];
+  const router = useRouter();
+  const [isCompactStage, setIsCompactStage] = useState(false);
+
+  useEffect(() => {
+    const checkViewport = () => setIsCompactStage(window.innerWidth <= 768);
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+    return () => window.removeEventListener('resize', checkViewport);
+  }, []);
+
+  const safeIdx = frames.length > 0 ? Math.min(activeFrameIndex, frames.length - 1) : 0;
+  const activeProduct = frames[safeIdx];
   const { photoZoom, photoPan, setPhotoZoom, setGlobalCustomPhoto } = useCart();
+
+  if (frames.length === 0 || !activeProduct) {
+    return (
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: '100%',
+          padding: '30px 32px 26px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 20,
+          boxSizing: 'border-box',
+          textAlign: 'center',
+        }}
+      >
+        <div
+          style={{
+            padding: '28px 36px',
+            borderRadius: 22,
+            background: 'rgba(255, 255, 255, 0.94)',
+            border: '1px solid rgba(139, 90, 43, 0.3)',
+            boxShadow: '0 14px 36px rgba(82, 45, 20, 0.14)',
+            maxWidth: 460,
+          }}
+        >
+          <Sparkles style={{ width: 28, height: 28, color: '#8b5a2b', margin: '0 auto 10px' }} />
+          <h3 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontWeight: 800, color: '#1c1917' }}>
+            Gallery Ready For Your Catalog
+          </h3>
+          <p style={{ margin: '0 0 16px', fontSize: 13.5, color: '#78716c', lineHeight: 1.5 }}>
+            Add products in Firestore from your admin panel and they will showcase inside this 3D gallery automatically.
+          </p>
+          <Link href="/shop" className="btn-luxury-primary" style={{ textDecoration: 'none', display: 'inline-flex' }}>
+            <span>Open Storefront</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
+      className="gallery-stage-full-wrap"
       style={{
         position: 'relative',
         width: '100%',
@@ -287,6 +411,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
     >
       {/* Top Gallery Header & Switcher */}
       <div
+        className="gallery-stage-top-bar"
         style={{
           width: '100%',
           maxWidth: 1220,
@@ -305,16 +430,16 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div className="live-dot" />
           <span style={{ fontSize: 11, color: '#8b5a2b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
-            Living Exhibition
+            Featured Frames
           </span>
-          <span style={{ fontSize: 13, color: '#1c1917', fontWeight: 700 }}>
-            7 Photorealistic Frames In Flight
+          <span className="gallery-subtitle-full" style={{ fontSize: 13, color: '#1c1917', fontWeight: 700 }}>
+            {frames.length} Handcrafted Frame Designs
           </span>
         </div>
 
         {/* Frame Index Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {REAL_FRAMES.map((f, idx) => (
+        <div className="gallery-pills-row" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {frames.map((f, idx) => (
             <button
               key={f.id}
               onClick={() => {
@@ -326,14 +451,14 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
                 padding: '5px 12px',
                 borderRadius: 9999,
                 border: '1px solid',
-                borderColor: idx === activeFrameIndex ? '#8b5a2b' : 'rgba(139, 90, 43, 0.25)',
-                background: idx === activeFrameIndex ? 'linear-gradient(135deg, #a36b3b 0%, #683b1d 100%)' : '#ffffff',
-                color: idx === activeFrameIndex ? '#ffffff' : '#683b1d',
+                borderColor: idx === safeIdx ? '#8b5a2b' : 'rgba(139, 90, 43, 0.25)',
+                background: idx === safeIdx ? 'linear-gradient(135deg, #a36b3b 0%, #683b1d 100%)' : '#ffffff',
+                color: idx === safeIdx ? '#ffffff' : '#683b1d',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: idx === activeFrameIndex ? '0 4px 10px rgba(104, 59, 29, 0.3)' : 'none',
+                boxShadow: idx === safeIdx ? '0 4px 10px rgba(104, 59, 29, 0.3)' : 'none',
               }}
             >
               0{idx + 1}
@@ -346,7 +471,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
           <button
             onClick={() => {
               sounds.playPop(460);
-              const nextIdx = activeFrameIndex > 0 ? activeFrameIndex - 1 : REAL_FRAMES.length - 1;
+              const nextIdx = safeIdx > 0 ? safeIdx - 1 : frames.length - 1;
               activeFrameIndexRef.current = nextIdx;
               setActiveFrameIndex(nextIdx);
             }}
@@ -356,12 +481,12 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
             <ChevronLeft style={{ width: 16, height: 16, color: '#683b1d' }} />
           </button>
           <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12, color: '#683b1d', fontWeight: 800 }}>
-            0{activeFrameIndex + 1} / 0{REAL_FRAMES.length}
+            0{safeIdx + 1} / 0{frames.length}
           </span>
           <button
             onClick={() => {
               sounds.playPop(520);
-              const nextIdx = activeFrameIndex < REAL_FRAMES.length - 1 ? activeFrameIndex + 1 : 0;
+              const nextIdx = safeIdx < frames.length - 1 ? safeIdx + 1 : 0;
               activeFrameIndexRef.current = nextIdx;
               setActiveFrameIndex(nextIdx);
             }}
@@ -397,28 +522,29 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
             justifyContent: 'center',
           }}
         >
-          {REAL_FRAMES.map((frame, idx) => {
-            let diff = idx - activeFrameIndex;
-            if (diff > Math.floor(REAL_FRAMES.length / 2)) {
-              diff -= REAL_FRAMES.length;
-            } else if (diff < -Math.floor(REAL_FRAMES.length / 2)) {
-              diff += REAL_FRAMES.length;
+          {frames.map((frame, idx) => {
+            let diff = idx - safeIdx;
+            if (diff > Math.floor(frames.length / 2)) {
+              diff -= frames.length;
+            } else if (diff < -Math.floor(frames.length / 2)) {
+              diff += frames.length;
             }
             const isSelected = diff === 0;
 
-            const translateX = diff * 280;
+            const translateX = diff * (isCompactStage ? 185 : 280);
             const translateZ = isSelected ? 80 : -Math.abs(diff) * 150;
-            const rotateY = diff * -14;
+            const rotateY = diff * (isCompactStage ? -8 : -14);
             const scale = isSelected ? 1.04 : Math.max(0.72, 1 - Math.abs(diff) * 0.14);
-            const opacity = Math.abs(diff) > 2 ? 0 : Math.max(0.42, 1 - Math.abs(diff) * 0.28);
+            const opacity = isCompactStage && Math.abs(diff) > 1 ? 0 : Math.abs(diff) > 2 ? 0 : Math.max(0.42, 1 - Math.abs(diff) * 0.28);
 
             return (
               <motion.div
                 key={frame.id}
+                className="gallery-card-runway-item"
                 onClick={() => {
                   sounds.playPop(540);
                   if (isSelected) {
-                    setInspectFrame(frame);
+                    router.push(`/product/${frame.id}`);
                   } else {
                     activeFrameIndexRef.current = idx;
                     setActiveFrameIndex(idx);
@@ -517,7 +643,10 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
                         style={{
                           width: '100%',
                           height: '100%',
-                          objectFit: 'cover',
+                          objectFit: customUserPhoto ? 'cover' : 'contain',
+                          background: customUserPhoto ? undefined : '#ffffff',
+                          padding: customUserPhoto ? undefined : 6,
+                          boxSizing: 'border-box',
                           display: 'block',
                           transform: customUserPhoto
                             ? `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})`
@@ -586,7 +715,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
                     }}
                   >
                     <Eye style={{ width: 13, height: 13 }} />
-                    <span>Click to Inspect 3D Details</span>
+                    <span>Click to View Detail</span>
                   </motion.div>
                 )}
               </motion.div>
@@ -597,6 +726,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
 
       {/* Bottom Interactive HUD Bar */}
       <div
+        className="gallery-bottom-hud-card"
         style={{
           width: '100%',
           maxWidth: 1080,
@@ -641,9 +771,9 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
         </div>
 
         {/* Pricing & CTA Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div className="hud-cta-group" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 9.5, color: '#78716c', textTransform: 'uppercase', letterSpacing: 0.5 }}>Atelier Price</div>
+            <div style={{ fontSize: 9.5, color: '#78716c', textTransform: 'uppercase', letterSpacing: 0.5 }}>Price</div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
               <span style={{ fontSize: 18, fontWeight: 800, color: '#8b5a2b' }}>₹{activeProduct.price}</span>
               <span style={{ fontSize: 11, color: '#a8a29e', textDecoration: 'line-through' }}>₹{activeProduct.originalPrice}</span>
@@ -725,19 +855,20 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
             </div>
           )}
 
-          {/* Add to Bag CTA */}
+          {/* Add to Cart CTA */}
           <button
             onClick={() => handleAddActiveToCart(activeProduct)}
             className="btn-luxury-primary"
             style={{ padding: '9px 18px', fontSize: 12.5 }}
           >
             <ShoppingBag style={{ width: 14, height: 14 }} />
-            <span>{isAddedToCart ? 'Added to Bag ✓' : 'Add to Bag'}</span>
+            <span>{isAddedToCart ? 'Added to Cart ✓' : 'Add to Cart'}</span>
           </button>
 
-          {/* View PDP Button */}
+          {/* View Details Button */}
           <Link
             href={`/product/${activeProduct.id}`}
+            className="hud-action-btn"
             style={{
               padding: '8px 14px',
               borderRadius: 10,
@@ -754,7 +885,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
             }}
           >
             <Eye style={{ width: 13, height: 13 }} />
-            <span>View PDP</span>
+            <span>View Details</span>
           </Link>
         </div>
       </div>
@@ -778,10 +909,24 @@ export const ImperialFrameShowcase: React.FC = () => {
   const galleryStageRef = useRef<HTMLDivElement>(null);
   const sideItemsLeftRef = useRef<HTMLDivElement>(null);
   const sideItemsRightRef = useRef<HTMLDivElement>(null);
+  const mobileShowcaseRef = useRef<HTMLDivElement>(null);
 
   // References for Dual Section Mode
   const dualHeroSectionRef = useRef<HTMLDivElement>(null);
   const dualGallerySectionRef = useRef<HTMLDivElement>(null);
+
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [isShortMobileViewport, setIsShortMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      setIsMobileViewport(window.innerWidth < 768);
+      setIsShortMobileViewport(window.innerHeight <= 700);
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
 
   const [activeFrameIndex, setActiveFrameIndex] = useState(0);
   const activeFrameIndexRef = useRef(0);
@@ -790,7 +935,72 @@ export const ImperialFrameShowcase: React.FC = () => {
   const [isAddedToCart, setIsAddedToCart] = useState(false);
 
   const { addToCart, customPhoto: customUserPhoto, uploadGlobalPhotoFile } = useCart();
+  const { products: firestoreProducts, categories: liveCategories } = useCatalog();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Curated cross-category highlights shown in mobile hero strip
+  const mobileGiftHighlights = React.useMemo(() => {
+    const visible = firestoreProducts.filter((p) => p.visibleOnSite !== false);
+    const byCategory = new Map<string, typeof visible>();
+    visible.forEach((p) => {
+      const catKey = (p.category || 'general').toLowerCase();
+      if (!byCategory.has(catKey)) byCategory.set(catKey, []);
+      byCategory.get(catKey)!.push(p);
+    });
+    byCategory.forEach((arr) => {
+      arr.sort((a, b) => (b.price > 0 ? 1 : 0) - (a.price > 0 ? 1 : 0));
+    });
+
+    const preferredOrder = ['gift-item', 'photo-frame', 'wall-clocks', 'fridge-magnets', 'keychains', 'nameplates'];
+    const orderedKeys = [
+      ...preferredOrder.filter((k) => byCategory.has(k)),
+      ...Array.from(byCategory.keys()).filter((k) => !preferredOrder.includes(k)),
+    ];
+
+    const picks: typeof visible = [];
+    let round = 0;
+    while (picks.length < 8 && orderedKeys.length > 0 && round < 4) {
+      for (const k of orderedKeys) {
+        const item = byCategory.get(k)?.[round];
+        if (item && picks.length < 8) {
+          picks.push(item);
+        }
+      }
+      round++;
+    }
+    return picks;
+  }, [firestoreProducts]);
+
+  const liveFrames: FrameProduct[] = React.useMemo(() => {
+    const frameOnly = firestoreProducts
+      .filter((p) => {
+        const cat = p.category.toLowerCase();
+        const catName = (p.categoryName || '').toLowerCase();
+        return cat === 'photo-frame' || cat.includes('frame') || catName.includes('frame');
+      })
+      .sort((a, b) => (b.price > 0 ? 1 : 0) - (a.price > 0 ? 1 : 0));
+
+    return frameOnly.slice(0, 7).map((p, idx) => {
+      const preset = FRAME_STYLE_PRESETS[idx % FRAME_STYLE_PRESETS.length];
+      return {
+        id: p.id,
+        title: p.title,
+        finish: p.categoryName || p.category,
+        photoUrl: p.image,
+        fallbackPhoto: p.image || '/assets/products/royal-gold-frame.jpg',
+        price: p.price,
+        originalPrice: p.originalPrice,
+        tag: p.badge || p.categoryName || 'Bespoke',
+        specs: p.specs,
+        dimensions: 'Custom Atelier Fit',
+        description: p.description,
+        ...preset,
+      };
+    });
+  }, [firestoreProducts]);
+
+  const framesCountRef = useRef(liveFrames.length);
+  framesCountRef.current = liveFrames.length;
 
   const handleCustomPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -861,16 +1071,30 @@ export const ImperialFrameShowcase: React.FC = () => {
               if (heroContentRef.current) {
                 gsap.set(heroContentRef.current, { opacity: Math.max(0, 1 - smoothT * 3), y: -smoothT * 40 });
               }
+              if (mobileShowcaseRef.current) {
+                const mobileOpacity = Math.max(0, 1 - smoothT * 3.8);
+                gsap.set(mobileShowcaseRef.current, {
+                  opacity: mobileOpacity,
+                  y: smoothT * 24,
+                  pointerEvents: mobileOpacity > 0.1 ? 'auto' : 'none',
+                });
+              }
               // Master frame expands to 100vw x 100vh
               if (masterFrameRef.current) {
                 const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
                 const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-                const startW = Math.min(1100, winW * 0.92);
-                const startH = Math.min(480, winH * 0.66);
+                const targetH = winW <= 1024 ? Math.max(460, winH - 64) : winH;
+                const startW = winW < 768 ? Math.min(365, winW * 0.94) : Math.min(1100, winW * 0.92);
+                const startH =
+                  winW < 768
+                    ? winH <= 700
+                      ? Math.min(226, winH * 0.33)
+                      : Math.min(252, winH * 0.35)
+                    : Math.min(480, winH * 0.66);
                 const curW = startW + (winW - startW) * smoothT;
-                const curH = startH + (winH - startH) * smoothT;
+                const curH = startH + (targetH - startH) * smoothT;
                 const curRadius = 20 * (1 - smoothT);
-                const curMarginTop = 36 * (1 - smoothT);
+                const curMarginTop = (winW < 768 ? 10 : 36) * (1 - smoothT);
 
                 gsap.set(masterFrameRef.current, {
                   width: `${curW}px`,
@@ -893,12 +1117,14 @@ export const ImperialFrameShowcase: React.FC = () => {
               hasZoomedRef.current = true;
               if (chainsWrapperRef.current) gsap.set(chainsWrapperRef.current, { opacity: 0 });
               if (heroContentRef.current) gsap.set(heroContentRef.current, { opacity: 0 });
+              if (mobileShowcaseRef.current) gsap.set(mobileShowcaseRef.current, { opacity: 0, pointerEvents: 'none' });
               if (sideItemsLeftRef.current) gsap.set(sideItemsLeftRef.current, { opacity: 0 });
               if (sideItemsRightRef.current) gsap.set(sideItemsRightRef.current, { opacity: 0 });
               if (masterFrameRef.current) {
+                const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
                 gsap.set(masterFrameRef.current, {
                   width: '100vw',
-                  height: '100vh',
+                  height: winW <= 1024 ? 'calc(100vh - 64px)' : '100vh',
                   marginTop: '0px',
                   borderRadius: '0px',
                   opacity: 1,
@@ -908,15 +1134,15 @@ export const ImperialFrameShowcase: React.FC = () => {
                 gsap.set(galleryStageRef.current, { opacity: 1, pointerEvents: 'auto' });
               }
 
-              // Map remaining scroll (0.38 to 1.0) to the 7 frames
-              const galleryProgress = Math.max(0, Math.min(1, (p - 0.38) / 0.62));
-              const idx = Math.min(
-                Math.floor(galleryProgress * REAL_FRAMES.length),
-                REAL_FRAMES.length - 1
-              );
-              if (idx !== activeFrameIndexRef.current && idx >= 0) {
-                activeFrameIndexRef.current = idx;
-                setActiveFrameIndex(idx);
+              // Map remaining scroll (0.38 to 1.0) to live frames
+              const count = framesCountRef.current;
+              if (count > 0) {
+                const galleryProgress = Math.max(0, Math.min(1, (p - 0.38) / 0.62));
+                const idx = Math.min(Math.floor(galleryProgress * count), count - 1);
+                if (idx !== activeFrameIndexRef.current && idx >= 0) {
+                  activeFrameIndexRef.current = idx;
+                  setActiveFrameIndex(idx);
+                }
               }
             }
 
@@ -944,13 +1170,13 @@ export const ImperialFrameShowcase: React.FC = () => {
             scrub: 0.4,
             onUpdate: (self) => {
               const p = self.progress;
-              const idx = Math.min(
-                Math.floor(p * REAL_FRAMES.length),
-                REAL_FRAMES.length - 1
-              );
-              if (idx !== activeFrameIndexRef.current && idx >= 0) {
-                activeFrameIndexRef.current = idx;
-                setActiveFrameIndex(idx);
+              const count = framesCountRef.current;
+              if (count > 0) {
+                const idx = Math.min(Math.floor(p * count), count - 1);
+                if (idx !== activeFrameIndexRef.current && idx >= 0) {
+                  activeFrameIndexRef.current = idx;
+                  setActiveFrameIndex(idx);
+                }
               }
             },
             onLeaveBack: () => {
@@ -966,6 +1192,200 @@ export const ImperialFrameShowcase: React.FC = () => {
       ctx.revert();
     };
   }, [isDualMode]);
+
+  const heroFrameWidth = isMobileViewport ? 'min(365px, 94vw)' : 'min(1100px, 92vw)';
+  const heroFrameHeight = isMobileViewport
+    ? isShortMobileViewport
+      ? 'min(226px, 33vh)'
+      : 'min(252px, 35vh)'
+    : 'min(480px, 66vh)';
+  const heroFrameMarginTop = isMobileViewport ? '10px' : '36px';
+
+  const renderHeroEditorial = () => (
+    <>
+      <div
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 7,
+          padding: isMobileViewport ? '4px 11px' : '5px 14px',
+          borderRadius: 9999,
+          background: 'rgba(255, 255, 255, 0.95)',
+          border: '1px solid rgba(139, 90, 43, 0.35)',
+          color: '#683b1d',
+          fontSize: isMobileViewport ? 9.5 : 11,
+          fontWeight: 800,
+          letterSpacing: isMobileViewport ? 1.1 : 1.5,
+          textTransform: 'uppercase',
+          marginBottom: isMobileViewport ? 7 : 12,
+          boxShadow: '0 4px 12px rgba(139, 90, 43, 0.1)',
+        }}
+      >
+        <Gift style={{ width: isMobileViewport ? 11 : 13, height: isMobileViewport ? 11 : 13, color: '#b45309' }} />
+        <span>HSCraft • Custom Photo &amp; Gift Store</span>
+      </div>
+
+      <h1
+        style={{
+          fontFamily: 'var(--font-heading, "Playfair Display", serif)',
+          fontSize: 'clamp(1.9rem, 3.4vw, 3rem)',
+          fontWeight: 700,
+          lineHeight: 1.15,
+          color: '#1c1917',
+          margin: '0 0 12px',
+          letterSpacing: '-0.02em',
+        }}
+      >
+        Personalized Frames &amp;{' '}
+        <span
+          style={{
+            fontStyle: 'italic',
+            color: '#8b5a2b',
+            background: 'linear-gradient(135deg, #8b5a2b 0%, #b88652 50%, #683b1d 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}
+        >
+          Handcrafted Gifts
+        </span>
+      </h1>
+
+      <p
+        style={{
+          fontSize: '0.98rem',
+          lineHeight: 1.6,
+          color: '#57534e',
+          margin: '0 0 18px',
+          maxWidth: 620,
+        }}
+      >
+        Explore custom acrylic photo collages, photo frames, door nameplates, fridge magnets, keychains, and personalized gifts crafted for your favorite moments.
+      </p>
+
+      {/* Desktop & Tablet Static Feature Pills */}
+      <div
+        className="desktop-only-hero-pills"
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          marginBottom: 18,
+        }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
+          Acrylic Photo Frames
+        </span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
+          Personalized Gifts
+        </span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
+          Nameplates &amp; Keychains
+        </span>
+      </div>
+
+      {/* Mobile-Only Direct Shopping & Customization CTAs */}
+      <div className="mobile-only-hero-actions">
+        <Link
+          href="/shop"
+          className="mobile-hero-cta-primary"
+          onClick={() => sounds.playPop(540)}
+        >
+          <Gift style={{ width: 13, height: 13 }} />
+          <span>Shop All Gifts</span>
+        </Link>
+        <Link
+          href="/shop?category=photo-frame"
+          className="mobile-hero-cta-secondary"
+          onClick={() => sounds.playPop(500)}
+        >
+          <Camera style={{ width: 13, height: 13 }} />
+          <span>Custom Frames</span>
+        </Link>
+      </div>
+
+      <div
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          color: '#8b5a2b',
+          fontSize: isMobileViewport ? 10.5 : 12,
+          fontWeight: 700,
+        }}
+      >
+        <span className="pulse-dot-gold" />
+        <span>Scroll down to explore our framed collection</span>
+        <ChevronDown style={{ width: 14, height: 14 }} />
+      </div>
+    </>
+  );
+
+  const renderMobileGiftShowcase = () => (
+    <>
+      {liveCategories.length > 0 && (
+        <div className="mobile-hero-cats-scroller">
+          {liveCategories.slice(0, 7).map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/shop?category=${cat.id}`}
+              className="mobile-hero-cat-chip"
+              onClick={() => sounds.playPop(500)}
+            >
+              <span className="mobile-hero-cat-thumb">
+                <img src={cat.image} alt={cat.name} loading="eager" />
+              </span>
+              <span className="mobile-hero-cat-label">{cat.name}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {mobileGiftHighlights.length > 0 && (
+        <>
+          <div className="mobile-hero-cards-header">
+            <span className="mobile-hero-cards-heading">
+              <Sparkles style={{ width: 13, height: 13, color: '#d97706' }} />
+              <span>Popular Gifts &amp; Custom Finds</span>
+            </span>
+            <Link
+              href="/shop"
+              className="mobile-hero-view-all"
+              onClick={() => sounds.playPop(520)}
+            >
+              <span>View All</span>
+              <ChevronRight style={{ width: 13, height: 13 }} />
+            </Link>
+          </div>
+
+          <div className="mobile-hero-cards-rail">
+            {mobileGiftHighlights.map((item) => (
+              <Link
+                key={item.id}
+                href={`/product/${item.id}`}
+                className="mobile-hero-gift-card"
+                onClick={() => sounds.playPop(540)}
+              >
+                <div className="mobile-hero-gift-img">
+                  <img src={item.image} alt={item.title} loading="eager" />
+                  <span className="mobile-hero-gift-tag">
+                    {(item.categoryName || item.category).split(' ')[0]}
+                  </span>
+                </div>
+                <div className="mobile-hero-gift-title">{item.title}</div>
+                <div className="mobile-hero-gift-meta">
+                  <span className="mobile-hero-gift-price">
+                    {item.price > 0 ? `₹${item.price}` : 'Custom'}
+                  </span>
+                  <span className="mobile-hero-gift-action">Customize</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
 
   return (
     <div className="imperial-dual-showcase-container" style={{ position: 'relative', width: '100%' }}>
@@ -1032,147 +1452,9 @@ export const ImperialFrameShowcase: React.FC = () => {
               }}
             />
 
-            {/* LEFT SUSPENDED GIFTS & TOYS */}
-            <div
-              ref={sideItemsLeftRef}
-              style={{
-                position: 'absolute',
-                left: 'max(14px, calc((100vw - min(1100px, 92vw)) / 2 - 128px))',
-                top: 2,
-                zIndex: 15,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 18,
-              }}
-            >
-              {/* Velvet Hamper */}
-              <div className="side-hanging-gift" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ width: 14, height: 6, background: 'linear-gradient(180deg, #d4af37, #78350f)', borderRadius: '0 0 3px 3px' }} />
-                <div style={{ width: 2, height: 42, background: 'linear-gradient(180deg, #d4af37 0%, #aa771c 50%, #fef08a 100%)', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(212, 175, 55, 0.45)',
-                    boxShadow: '0 12px 28px rgba(180, 140, 54, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/velvet-gift-hamper.jpg" alt="Ruby Velvet Hamper" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#e11d48', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>GIFT</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Velvet Hamper</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#b45309' }}>₹2,999</span>
-                </div>
-              </div>
-
-              {/* Chrome Bear Toy */}
-              <div className="side-float-toy" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(56, 189, 248, 0.45)',
-                    boxShadow: '0 12px 28px rgba(56, 189, 248, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/art-toy-collector.jpg" alt="Liquid Chrome Bear" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#0284c7', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>TOY</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Chrome Bear</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#0284c7' }}>₹3,999</span>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT SUSPENDED GIFTS & TOYS */}
-            <div
-              ref={sideItemsRightRef}
-              style={{
-                position: 'absolute',
-                right: 'max(14px, calc((100vw - min(1100px, 92vw)) / 2 - 128px))',
-                top: 2,
-                zIndex: 15,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 18,
-              }}
-            >
-              {/* Rosette Blossom Chest */}
-              <div className="side-hanging-gift-alt" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ width: 14, height: 6, background: 'linear-gradient(180deg, #d4af37, #78350f)', borderRadius: '0 0 3px 3px' }} />
-                <div style={{ width: 2, height: 50, background: 'linear-gradient(180deg, #d4af37 0%, #aa771c 50%, #fef08a 100%)', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(236, 72, 153, 0.45)',
-                    boxShadow: '0 12px 28px rgba(236, 72, 153, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/rosette-silk-keepsake.jpg" alt="Rosette Blossom Chest" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#db2777', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>GIFT</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Rosette Chest</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#be185d' }}>₹2,499</span>
-                </div>
-              </div>
-
-              {/* Crystal Memory Prism */}
-              <div className="side-float-crystal" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(234, 179, 8, 0.45)',
-                    boxShadow: '0 12px 28px rgba(234, 179, 8, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/starlight-crystal.jpg" alt="Laser Optical Crystal" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#ca8a04', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>CRYSTAL</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Laser Crystal</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#a16207' }}>₹3,499</span>
-                </div>
-              </div>
-            </div>
+            {/* LEFT & RIGHT SUSPENDED LIVE ITEMS */}
+            <SideSuspendedColumn side="left" items={liveFrames.slice(0, 2)} columnRef={sideItemsLeftRef} />
+            <SideSuspendedColumn side="right" items={liveFrames.slice(2, 4)} columnRef={sideItemsRightRef} />
 
             {/* GOLDEN CHAINS LAYER */}
             <div
@@ -1209,9 +1491,9 @@ export const ImperialFrameShowcase: React.FC = () => {
               className="natural-wood-master-frame"
               style={{
                 position: 'relative',
-                width: 'min(1100px, 92vw)',
-                height: 'min(480px, 66vh)',
-                marginTop: '36px',
+                width: heroFrameWidth,
+                height: heroFrameHeight,
+                marginTop: heroFrameMarginTop,
                 borderRadius: 20,
                 padding: 18,
                 background:
@@ -1233,6 +1515,7 @@ export const ImperialFrameShowcase: React.FC = () => {
 
               {/* Inner Museum Matboard */}
               <div
+                className="master-frame-matboard"
                 style={{
                   position: 'relative',
                   width: '100%',
@@ -1264,100 +1547,7 @@ export const ImperialFrameShowcase: React.FC = () => {
                     alignItems: 'center',
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '5px 14px',
-                      borderRadius: 9999,
-                      background: 'rgba(255, 255, 255, 0.95)',
-                      border: '1px solid rgba(139, 90, 43, 0.35)',
-                      color: '#683b1d',
-                      fontSize: 11,
-                      fontWeight: 800,
-                      letterSpacing: 1.5,
-                      textTransform: 'uppercase',
-                      marginBottom: 12,
-                      boxShadow: '0 4px 12px rgba(139, 90, 43, 0.1)',
-                    }}
-                  >
-                    <Sparkles style={{ width: 13, height: 13, color: '#b88652' }} />
-                    <span>Lumina Atelier • Natural Solid Oak & Walnut</span>
-                  </div>
-
-                  <h1
-                    style={{
-                      fontFamily: 'var(--font-heading, "Playfair Display", serif)',
-                      fontSize: 'clamp(1.9rem, 3.4vw, 3rem)',
-                      fontWeight: 700,
-                      lineHeight: 1.15,
-                      color: '#1c1917',
-                      margin: '0 0 12px',
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    Living Memories Framed in{' '}
-                    <span
-                      style={{
-                        fontStyle: 'italic',
-                        color: '#8b5a2b',
-                        background: 'linear-gradient(135deg, #8b5a2b 0%, #b88652 50%, #683b1d 100%)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                      }}
-                    >
-                      Natural Solid Wood
-                    </span>
-                  </h1>
-
-                  <p
-                    style={{
-                      fontSize: '0.98rem',
-                      lineHeight: 1.6,
-                      color: '#57534e',
-                      margin: '0 0 18px',
-                      maxWidth: 620,
-                    }}
-                  >
-                    Milled from seasoned Scandinavian white oak and dark American walnut. Dual optical museum glass suspends your moments with weightless zero-gravity depth.
-                  </p>
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 10,
-                      flexWrap: 'wrap',
-                      marginBottom: 18,
-                    }}
-                  >
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-                      Natural Solid White Oak
-                    </span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-                      Dual Museum Glass (99% UV)
-                    </span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-                      100+ Years Archival Grade
-                    </span>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      color: '#8b5a2b',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    <span className="pulse-dot-gold" />
-                    <span>Scroll down to zoom through frame & explore exhibition</span>
-                    <ChevronDown style={{ width: 15, height: 15 }} />
-                  </div>
+                  {renderHeroEditorial()}
                 </div>
 
                 {/* THE COMPLETE GALLERY STAGE (FADES IN AS FRAME EXPANDS) */}
@@ -1373,6 +1563,7 @@ export const ImperialFrameShowcase: React.FC = () => {
                 >
                   {/* Top Engraved Crest */}
                   <div
+                    className="portal-badge-banner"
                     style={{
                       position: 'absolute',
                       top: 0,
@@ -1391,7 +1582,7 @@ export const ImperialFrameShowcase: React.FC = () => {
                       zIndex: 40,
                     }}
                   >
-                    LUMINA BESPOKE WOODEN GALLERY PORTAL
+                    HSCRAFT FEATURED FRAMES GALLERY
                   </div>
 
                   {/* 4 Ornate Golden Brass Corner Brackets */}
@@ -1402,6 +1593,7 @@ export const ImperialFrameShowcase: React.FC = () => {
 
                   {/* Shared Gallery Stage Content */}
                   <FullScreenGalleryStageContent
+                    frames={liveFrames}
                     activeFrameIndex={activeFrameIndex}
                     setActiveFrameIndex={setActiveFrameIndex}
                     activeFrameIndexRef={activeFrameIndexRef}
@@ -1414,6 +1606,11 @@ export const ImperialFrameShowcase: React.FC = () => {
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Mobile-Only Gift Categories & Featured Product Strip (above the fold) */}
+            <div ref={mobileShowcaseRef} className="mobile-only-hero-showcase">
+              {renderMobileGiftShowcase()}
             </div>
           </div>
         </section>
@@ -1434,14 +1631,15 @@ export const ImperialFrameShowcase: React.FC = () => {
             ref={dualHeroSectionRef}
             style={{
               position: 'relative',
-              height: '100vh',
+              height: isMobileViewport ? 'auto' : '100vh',
+              minHeight: isMobileViewport ? 'calc(100vh - 70px)' : undefined,
               background: 'linear-gradient(180deg, #faf8f5 0%, #fdfbf7 50%, #faf8f5 100%)',
               borderTop: '1px solid rgba(180, 140, 54, 0.15)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'flex-start',
-              paddingTop: '16px',
+              paddingTop: isMobileViewport ? '8px' : '16px',
               boxSizing: 'border-box',
               overflow: 'hidden',
             }}
@@ -1476,139 +1674,9 @@ export const ImperialFrameShowcase: React.FC = () => {
               }}
             />
 
-            {/* LEFT SUSPENDED GIFTS & TOYS */}
-            <div
-              style={{
-                position: 'absolute',
-                left: 'max(14px, calc((100vw - min(1100px, 92vw)) / 2 - 128px))',
-                top: 2,
-                zIndex: 15,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 18,
-              }}
-            >
-              <div className="side-hanging-gift" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ width: 14, height: 6, background: 'linear-gradient(180deg, #d4af37, #78350f)', borderRadius: '0 0 3px 3px' }} />
-                <div style={{ width: 2, height: 42, background: 'linear-gradient(180deg, #d4af37 0%, #aa771c 50%, #fef08a 100%)', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(212, 175, 55, 0.45)',
-                    boxShadow: '0 12px 28px rgba(180, 140, 54, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/velvet-gift-hamper.jpg" alt="Ruby Velvet Hamper" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#e11d48', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>GIFT</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Velvet Hamper</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#b45309' }}>₹2,999</span>
-                </div>
-              </div>
-              <div className="side-float-toy" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(56, 189, 248, 0.45)',
-                    boxShadow: '0 12px 28px rgba(56, 189, 248, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/art-toy-collector.jpg" alt="Liquid Chrome Bear" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#0284c7', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>TOY</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Chrome Bear</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#0284c7' }}>₹3,999</span>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT SUSPENDED GIFTS & TOYS */}
-            <div
-              style={{
-                position: 'absolute',
-                right: 'max(14px, calc((100vw - min(1100px, 92vw)) / 2 - 128px))',
-                top: 2,
-                zIndex: 15,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 18,
-              }}
-            >
-              <div className="side-hanging-gift-alt" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ width: 14, height: 6, background: 'linear-gradient(180deg, #d4af37, #78350f)', borderRadius: '0 0 3px 3px' }} />
-                <div style={{ width: 2, height: 50, background: 'linear-gradient(180deg, #d4af37 0%, #aa771c 50%, #fef08a 100%)', boxShadow: '0 2px 4px rgba(0,0,0,0.2)' }} />
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(236, 72, 153, 0.45)',
-                    boxShadow: '0 12px 28px rgba(236, 72, 153, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/rosette-silk-keepsake.jpg" alt="Rosette Blossom Chest" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#db2777', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>GIFT</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Rosette Chest</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#be185d' }}>₹2,499</span>
-                </div>
-              </div>
-              <div className="side-float-crystal" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div
-                  className="side-item-glow-card"
-                  style={{
-                    width: 102,
-                    padding: '7px 7px 9px',
-                    borderRadius: 14,
-                    background: 'rgba(255, 255, 255, 0.96)',
-                    backdropFilter: 'blur(10px)',
-                    border: '1.5px solid rgba(234, 179, 8, 0.45)',
-                    boxShadow: '0 12px 28px rgba(234, 179, 8, 0.22), 0 3px 6px rgba(0,0,0,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative' }}>
-                    <img src="/assets/products/starlight-crystal.jpg" alt="Laser Optical Crystal" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    <span style={{ position: 'absolute', top: 3, left: 3, background: '#ca8a04', color: '#fff', fontSize: 8.5, fontWeight: 800, padding: '2px 5px', borderRadius: 4 }}>CRYSTAL</span>
-                  </div>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#1c1917', lineHeight: 1.2 }}>Laser Crystal</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: '#a16207' }}>₹3,499</span>
-                </div>
-              </div>
-            </div>
+            {/* LEFT & RIGHT SUSPENDED LIVE ITEMS */}
+            <SideSuspendedColumn side="left" items={liveFrames.slice(0, 2)} />
+            <SideSuspendedColumn side="right" items={liveFrames.slice(2, 4)} />
 
             {/* GOLDEN CHAINS LAYER */}
             <div
@@ -1643,9 +1711,9 @@ export const ImperialFrameShowcase: React.FC = () => {
               className="natural-wood-master-frame"
               style={{
                 position: 'relative',
-                width: 'min(1100px, 92vw)',
-                height: 'min(480px, 66vh)',
-                marginTop: '36px',
+                width: heroFrameWidth,
+                height: heroFrameHeight,
+                marginTop: heroFrameMarginTop,
                 borderRadius: 20,
                 padding: 18,
                 background:
@@ -1665,6 +1733,7 @@ export const ImperialFrameShowcase: React.FC = () => {
               <span className="wood-brass-corner wood-corner-br" />
 
               <div
+                className="master-frame-matboard"
                 style={{
                   position: 'relative',
                   width: '100%',
@@ -1694,102 +1763,13 @@ export const ImperialFrameShowcase: React.FC = () => {
                     alignItems: 'center',
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '5px 14px',
-                      borderRadius: 9999,
-                      background: 'rgba(255, 255, 255, 0.95)',
-                      border: '1px solid rgba(139, 90, 43, 0.35)',
-                      color: '#683b1d',
-                      fontSize: 11,
-                      fontWeight: 800,
-                      letterSpacing: 1.5,
-                      textTransform: 'uppercase',
-                      marginBottom: 12,
-                      boxShadow: '0 4px 12px rgba(139, 90, 43, 0.1)',
-                    }}
-                  >
-                    <Sparkles style={{ width: 13, height: 13, color: '#b88652' }} />
-                    <span>Lumina Atelier • Natural Solid Oak & Walnut</span>
-                  </div>
-
-                  <h1
-                    style={{
-                      fontFamily: 'var(--font-heading, "Playfair Display", serif)',
-                      fontSize: 'clamp(1.9rem, 3.4vw, 3rem)',
-                      fontWeight: 700,
-                      lineHeight: 1.15,
-                      color: '#1c1917',
-                      margin: '0 0 12px',
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    Living Memories Framed in{' '}
-                    <span
-                      style={{
-                        fontStyle: 'italic',
-                        color: '#8b5a2b',
-                        background: 'linear-gradient(135deg, #8b5a2b 0%, #b88652 50%, #683b1d 100%)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                      }}
-                    >
-                      Natural Solid Wood
-                    </span>
-                  </h1>
-
-                  <p
-                    style={{
-                      fontSize: '0.98rem',
-                      lineHeight: 1.6,
-                      color: '#57534e',
-                      margin: '0 0 18px',
-                      maxWidth: 620,
-                    }}
-                  >
-                    Milled from seasoned Scandinavian white oak and dark American walnut. Dual optical museum glass suspends your moments with weightless zero-gravity depth.
-                  </p>
-
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 10,
-                      flexWrap: 'wrap',
-                      marginBottom: 18,
-                    }}
-                  >
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-                      Natural Solid White Oak
-                    </span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-                      Dual Museum Glass (99% UV)
-                    </span>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-                      100+ Years Archival Grade
-                    </span>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      color: '#8b5a2b',
-                      fontSize: 12,
-                      fontWeight: 700,
-                    }}
-                  >
-                    <span className="pulse-dot-gold" />
-                    <span>Scroll down to enter full-screen exhibition portal</span>
-                    <ChevronDown style={{ width: 15, height: 15 }} />
-                  </div>
+                  {renderHeroEditorial()}
                 </div>
               </div>
+            </div>
+
+            <div className="mobile-only-hero-showcase">
+              {renderMobileGiftShowcase()}
             </div>
           </section>
 
@@ -1859,6 +1839,7 @@ export const ImperialFrameShowcase: React.FC = () => {
 
               {/* Top Engraved Crest */}
               <div
+                className="portal-badge-banner"
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -1877,7 +1858,7 @@ export const ImperialFrameShowcase: React.FC = () => {
                   zIndex: 40,
                 }}
               >
-                LUMINA BESPOKE WOODEN GALLERY PORTAL
+                HSCRAFT FEATURED FRAMES GALLERY
               </div>
 
               {/* 4 Golden Corner Brackets */}
@@ -1888,6 +1869,7 @@ export const ImperialFrameShowcase: React.FC = () => {
 
               {/* Shared Full-Screen Gallery Stage Content */}
               <FullScreenGalleryStageContent
+                frames={liveFrames}
                 activeFrameIndex={activeFrameIndex}
                 setActiveFrameIndex={setActiveFrameIndex}
                 activeFrameIndexRef={activeFrameIndexRef}
@@ -2035,7 +2017,10 @@ export const ImperialFrameShowcase: React.FC = () => {
                           style={{
                             width: '100%',
                             height: '100%',
-                            objectFit: 'cover',
+                            objectFit: customUserPhoto ? 'cover' : 'contain',
+                            background: customUserPhoto ? undefined : '#ffffff',
+                            padding: customUserPhoto ? undefined : 8,
+                            boxSizing: 'border-box',
                             display: 'block',
                           }}
                         />
@@ -2161,14 +2146,14 @@ export const ImperialFrameShowcase: React.FC = () => {
                       style={{ padding: '12px 24px', fontSize: 14 }}
                     >
                       <ShoppingBag style={{ width: 16, height: 16 }} />
-                      <span>{isAddedToCart ? 'Added to Bag ✓' : 'Add to Bag'}</span>
+                      <span>{isAddedToCart ? 'Added to Cart ✓' : 'Add to Cart'}</span>
                     </button>
                   </div>
 
                   {/* Trust Guarantees */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
                     <div style={{ textAlign: 'center', padding: '10px 8px', borderRadius: 8, background: '#faf8f5' }}>
-                      <span style={{ fontSize: 11, color: '#683b1d', fontWeight: 700, display: 'block' }}>Free Air Shipping</span>
+                      <span style={{ fontSize: 11, color: '#683b1d', fontWeight: 700, display: 'block' }}>Free Shipping</span>
                       <span style={{ fontSize: 10, color: '#78716c' }}>Pan-India 2-3 Days</span>
                     </div>
                     <div style={{ textAlign: 'center', padding: '10px 8px', borderRadius: 8, background: '#faf8f5' }}>

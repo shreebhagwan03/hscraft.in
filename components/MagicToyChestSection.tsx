@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { sounds } from '@/lib/audio';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { Quick3DModal, Quick3DProduct } from '@/components/Quick3DModal';
 import {
   Sparkles,
@@ -18,6 +20,7 @@ import {
   Heart,
   ShieldCheck,
   Award,
+  ArrowRight,
 } from 'lucide-react';
 
 if (typeof window !== 'undefined') {
@@ -56,147 +59,52 @@ export interface ToyProduct {
   badge: string;
 }
 
-export const EIGHT_TOYS: ToyProduct[] = [
-  {
-    id: 'toy-p1',
-    tagNo: 'TOY 01',
-    title: 'Soft Plush Teddy Bear (12 Inch)',
-    category: 'Plush & Soft Toys',
-    toyType: 'Ultra-Soft Organic Cotton Plush',
-    specs: '30cm Tall • Hypoallergenic • Washable',
-    description: 'Cloud-soft cuddly companion tailored with hand-stitched silk ribbon and ultra-pure hypoallergenic cotton filling.',
-    price: 699,
-    originalPrice: 899,
-    discount: 22,
-    rating: 4.9,
-    reviews: 512,
-    image: 'https://images.unsplash.com/photo-1559454403-b8fb88521f11?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#f59e0b',
-    badge: 'Bestseller',
-  },
-  {
-    id: 'toy-p2',
-    tagNo: 'TOY 02',
-    title: 'Smart Interactive AI Toy Robot',
-    category: 'STEM & Robotics',
-    toyType: 'Bionic AI Sensing Robot',
-    specs: 'Dual Motor Tracks • Touch Sensor Head • LED Eyes',
-    description: 'Voice-interactive smart companion with expressive LED matrix eyes, gesture following, and 12 delightful dance moves.',
-    price: 1299,
-    originalPrice: 1799,
-    discount: 28,
-    rating: 4.6,
-    reviews: 289,
-    image: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#0ea5e9',
-    badge: 'Popular Robot',
-  },
-  {
-    id: 'toy-p3',
-    tagNo: 'TOY 03',
-    title: 'Off-Road 4x4 Trailblazer Adventure Car',
-    category: 'Die-Cast & RC Vehicles',
-    toyType: 'All-Terrain Die-Cast Metal Alloy',
-    specs: '1:16 Scale • Spring Shock Absorbers • High Grip Tires',
-    description: 'Rugged high-traction adventure rover with independent coil springs, working roof lamps, and real steering articulation.',
-    price: 1299,
-    originalPrice: 1799,
-    discount: 28,
-    rating: 4.8,
-    reviews: 286,
-    image: 'https://images.unsplash.com/photo-1594787318286-3d835c1d207f?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#ef4444',
-    badge: 'Top Adventure',
-  },
-  {
-    id: 'toy-p4',
-    tagNo: 'TOY 04',
-    title: 'Astronaut Starlight Galaxy Explorer',
-    category: 'Art Toy Collectibles',
-    toyType: 'Sculpted Ceramic & 24K Gold Visor',
-    specs: '25cm Tall • Warm Ambient Internal LED • Solid Base',
-    description: 'A whimsical cosmic astronaut sculpted with electroplated 24K gold visor and internal warm starry night ambient glow.',
-    price: 4499,
-    originalPrice: 5499,
-    discount: 18,
-    rating: 5.0,
-    reviews: 198,
-    image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#ec4899',
-    badge: 'Collector Edition',
-  },
-  {
-    id: 'toy-p5',
-    tagNo: 'TOY 05',
-    title: 'Castle Citadel Building Blocks Set',
-    category: 'Creative Building Blocks',
-    toyType: 'Non-Toxic Vibrant Beechwood & ABS',
-    specs: '128 Pieces • Geometric Arches & Towers • Storage Bag',
-    description: 'Vibrant educational building blocks crafted with velvety rounded edges to spark unlimited architectural imagination.',
-    price: 699,
-    originalPrice: 1199,
-    discount: 41,
-    rating: 4.7,
-    reviews: 241,
-    image: 'https://images.unsplash.com/photo-1587654780291-39c9404d746b?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#10b981',
-    badge: 'Creative Award',
-  },
-  {
-    id: 'toy-p6',
-    tagNo: 'TOY 06',
-    title: 'Mecha Bear Liquid Chrome Figurine',
-    category: 'Art Toy Collectibles',
-    toyType: 'Mirror Chrome Lacquer Resin',
-    specs: '28cm Tall • High Refractive Lacquer • Weighted Core',
-    description: 'Liquid mirror chrome art toy reflecting every light beam in the room. A stunning luxury modern centerpiece.',
-    price: 3999,
-    originalPrice: 4999,
-    discount: 20,
-    rating: 4.9,
-    reviews: 165,
-    image: '/assets/products/art-toy-collector.jpg',
-    accentColor: '#6366f1',
-    badge: 'Mirror Drop',
-  },
-  {
-    id: 'toy-p7',
-    tagNo: 'TOY 07',
-    title: 'Cyberpunk Prismatic Neon Bunny',
-    category: 'Art Toy Collectibles',
-    toyType: 'Optical Prismatic Lucite Acrylic',
-    specs: '22cm Tall • Iridescent Light Split • Movable Ears',
-    description: 'Diamond-beveled solid prismatic lucite crystal splitting daylight into vibrant rainbow flares.',
-    price: 3299,
-    originalPrice: 4199,
-    discount: 21,
-    rating: 4.8,
-    reviews: 142,
-    image: 'https://images.unsplash.com/photo-1563089145-599997674d42?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#d946ef',
-    badge: 'Prismatic Drop',
-  },
-  {
-    id: 'toy-p8',
-    tagNo: 'TOY 08',
-    title: 'Imperial 24K Gold Sovereign Bear',
-    category: 'VIP Collectibles',
-    toyType: '24K Gold Foil Electroplate',
-    specs: '28cm Tall • Heavy 1.8kg Cast Brass • Silk Keepsake Case',
-    description: 'Cast in heavy solid metal with genuine 24K gold foil burnishing, presented in an archival silk-lined trunk.',
-    price: 5999,
-    originalPrice: 7499,
-    discount: 20,
-    rating: 5.0,
-    reviews: 89,
-    image: 'https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=800&auto=format&fit=crop&q=80',
-    accentColor: '#d4af37',
-    badge: 'VIP Masterpiece',
-  },
-];
+const TOY_ACCENTS = ['#f59e0b', '#0ea5e9', '#ef4444', '#ec4899', '#10b981', '#6366f1', '#d946ef', '#d4af37'];
+export const EIGHT_TOYS: ToyProduct[] = [];
 
 export const MagicToyChestSection: React.FC = () => {
   const { addToCart, toggleWishlist, isWishlisted } = useCart();
+  const { products: firestoreProducts } = useCatalog();
+  const toyProducts: ToyProduct[] = React.useMemo(() => {
+    const dedicatedToys = firestoreProducts.filter((p) => {
+      const cat = p.category.toLowerCase();
+      const catName = (p.categoryName || '').toLowerCase();
+      return cat.includes('toy') || catName.includes('toy');
+    });
+    const toyOnly = (
+      dedicatedToys.length > 0
+        ? dedicatedToys
+        : firestoreProducts.filter((p) =>
+            /\b(toy|teddy|blocks|astronaut|rocket|bunny|kitten|snowman|treehouse|champ|bear|robot|doll|car)\b/i.test(
+              `${p.title} ${p.description}`
+            )
+          )
+    ).sort((a, b) => (b.price > 0 ? 1 : 0) - (a.price > 0 ? 1 : 0));
+
+    return toyOnly.slice(0, 8).map((p, idx) => {
+      const discount =
+        p.originalPrice > p.price && p.originalPrice > 0
+          ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100)
+          : 0;
+      return {
+        id: p.id,
+        tagNo: `TOY 0${idx + 1}`,
+        title: p.title,
+        category: p.categoryName || p.category,
+        toyType: p.categoryName || p.category,
+        specs: p.specs,
+        description: p.description,
+        price: p.price,
+        originalPrice: p.originalPrice,
+        discount,
+        rating: p.rating || 5.0,
+        reviews: p.reviews || 0,
+        image: p.image,
+        accentColor: TOY_ACCENTS[idx % TOY_ACCENTS.length],
+        badge: p.badge || 'Toy Atelier',
+      };
+    });
+  }, [firestoreProducts]);
   const sectionRef = useRef<HTMLDivElement>(null);
   const sandookStageRef = useRef<HTMLDivElement>(null);
 
@@ -476,15 +384,15 @@ export const MagicToyChestSection: React.FC = () => {
         <div className="toy-chest-header-lite">
           <div className="toy-atelier-badge-lite">
             <span className="toy-badge-ico">🧸</span>
-            <span>Section 05 / 08 • Toy Atelier</span>
+            <span>Toys &amp; Keepsakes</span>
           </div>
 
           <h2 className="toy-chest-heading-lite">
-            The Magic <span className="toy-gold-italic">Toy Chest</span> Surprise
+            Custom <span className="toy-gold-italic">Kids Toys</span> &amp; Keepsakes
           </h2>
 
           <p className="toy-chest-subtitle-lite">
-            Crafted from solid Scandinavian cedar with brass straps and rotating wind-up key. Watch the treasure chest open and release a glowing wrapped mystery parcel that blasts open to reveal all 8 handcrafted toys into their seats!
+            Browse personalized kids gifts, photo keepsakes, and custom toy products crafted for birthdays, celebrations, and everyday gifting at HSCraft.
           </p>
 
           {/* Controls Bar: Replay Button & Category Badges */}
@@ -494,13 +402,13 @@ export const MagicToyChestSection: React.FC = () => {
               <span className="status-text">
                 {isScrollLocked
                   ? stage === 'wrapped'
-                    ? 'Wrapped Mystery Bundle Emerged • Ready to Blast!'
+                    ? 'Opening Toy Collection...'
                     : stage === 'blasting'
-                    ? 'BOOM! Bundle Blasting • All 8 Toys Flying to Their Spots...'
-                    : 'Sandook Opening • Scroll Locked until bundle blasts...'
+                    ? 'Loading Toy & Keepsake Products...'
+                    : 'Opening Toy Collection...'
                   : stage === 'grid'
-                  ? 'Bundle Blasted! All 8 Toys Settled in Their Spots (4x2) • Scroll Unlocked ↓'
-                  : 'Magic Sandook Ready in Center • Scroll or Click to Open'}
+                  ? 'Showing Featured Toy & Keepsake Products • Scroll Down ↓'
+                  : 'Featured Toy Collection • Scroll or Click to View'}
               </span>
             </div>
 
@@ -508,10 +416,10 @@ export const MagicToyChestSection: React.FC = () => {
               onClick={handleReplay}
               disabled={isScrollLocked}
               className={`btn-toy-replay-magic ${isScrollLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
-              title="Watch Sandook Open & Wrapped Bundle Blast Again"
+              title="Replay toy collection view"
             >
               <RotateCcw className={`w-3.5 h-3.5 ${isScrollLocked ? 'animate-spin' : ''}`} />
-              <span>{isScrollLocked ? 'Unwrapping Magic...' : 'Replay Chest Blast'}</span>
+              <span>{isScrollLocked ? 'Opening...' : 'Replay View'}</span>
             </button>
           </div>
 
@@ -536,10 +444,10 @@ export const MagicToyChestSection: React.FC = () => {
               <Lock style={{ width: 14, height: 14, color: '#d97706' }} />
               <span>
                 {stage === 'blasting'
-                  ? 'Scroll Locked: Bundle Blasted — All 8 Toys Setting Into Place...'
+                  ? 'Loading Featured Toy Products...'
                   : stage === 'wrapped'
-                  ? 'Scroll Locked: Wrapped Gift Bundle Emerging From Sandook...'
-                  : 'Scroll Locked: Sandook Unlocking...'}
+                  ? 'Opening Toy Collection...'
+                  : 'Loading Toy Collection...'}
               </span>
             </div>
           )}
@@ -773,8 +681,8 @@ export const MagicToyChestSection: React.FC = () => {
                           );
                         })}
 
-                        {/* ALL 8 PRODUCTS LAUNCHING OUT FROM THE BLAST! */}
-                        {EIGHT_TOYS.map((toy, idx) => {
+                        {/* LIVE PRODUCTS LAUNCHING OUT FROM THE BLAST! */}
+                        {toyProducts.map((toy, idx) => {
                           const col = idx % 4;
                           const row = Math.floor(idx / 4);
                           const isNarrow = typeof window !== 'undefined' && window.innerWidth < 768;
@@ -820,13 +728,29 @@ export const MagicToyChestSection: React.FC = () => {
               their final 2-row grid positions!
               ======================================================== */}
           {stage === 'grid' && (
+            toyProducts.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '36px 24px',
+                  borderRadius: 20,
+                  border: '1px dashed rgba(180, 140, 54, 0.35)',
+                  background: 'rgba(255, 255, 255, 0.85)',
+                  color: '#78716c',
+                  fontSize: 14,
+                  fontWeight: 600,
+                }}
+              >
+                Sandook unlocked! Add products in Firestore to display them inside the chest grid.
+              </div>
+            ) : (
             <motion.div
               className="toy-cards-grid-8"
               initial={{ opacity: 0.4 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
             >
-              {EIGHT_TOYS.map((toy, idx) => {
+              {toyProducts.map((toy, idx) => {
                 const isAdded = addedMap[toy.id];
                 const wishlisted = isWishlisted(toy.id);
                 const colOffset = (idx % 4) - 1.5;
@@ -926,34 +850,25 @@ export const MagicToyChestSection: React.FC = () => {
                           )}
                         </button>
 
-                        <button
-                          className="btn-toy-inspect-lite"
+                        <Link
+                          href={`/product/${toy.id}`}
+                          className="btn-toy-shop-lite"
                           onClick={(e) => {
                             e.stopPropagation();
-                            sounds.playPop(520);
-                            setInspectProduct({
-                              id: toy.id,
-                              title: toy.title,
-                              category: toy.category,
-                              price: toy.price,
-                              originalPrice: toy.originalPrice,
-                              image: toy.image,
-                              badge: toy.badge,
-                              specs: toy.specs,
-                              description: toy.description,
-                              type: 'toy',
-                            });
+                            sounds.playPop(540);
                           }}
-                          title="360° Inspect 3D"
+                          title="Shop Now"
                         >
-                          <Eye className="w-4 h-4 text-amber-800" />
-                        </button>
+                          <span>Shop Now</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
                       </div>
                     </div>
                   </motion.div>
                 );
               })}
             </motion.div>
+            )
           )}
         </div>
 

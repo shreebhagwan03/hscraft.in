@@ -17,7 +17,7 @@ export const KineticMarquee: React.FC<KineticMarqueeProps> = ({
     'K9 OPTICAL CRYSTAL',
     'COLLECTOR ART TOYS',
     'AUTHENTIC LIVING MEMORIES',
-    'INSURED AIR DELIVERY',
+    'INSURED DELIVERY',
   ],
   speed = 28,
   reverse = false,

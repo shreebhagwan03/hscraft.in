@@ -118,7 +118,7 @@ export const VAULT_TOYS: MysteryVaultToy[] = [
     dropRate: '8% Drop Rate',
     specs: '28cm Tall • Heavy 1.8kg Cast Core • Silk Keepsake Case',
     description:
-      'The pinnacle of the Lumina Art Toy Atelier. Cast with high-density brass and burnished with 24K gold leaf foil, arriving in an archival silk-lined trunk.',
+      'The pinnacle of the HSCraft Art Toy Atelier. Cast with high-density brass and burnished with 24K gold leaf foil, arriving in an archival silk-lined trunk.',
     price: 5999,
     originalPrice: 7499,
     image: '/assets/products/art-toy-collector.jpg',
@@ -214,7 +214,7 @@ export const MysteryBlindBoxVault: React.FC = () => {
         <div className="vault-header-block">
           <div className="vault-edition-pill">
             <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-            <span>Section 05 / 08 • Mystery Collector Vault</span>
+            <span>Mystery Gift Box Collection</span>
           </div>
 
           <h2 className="vault-main-heading">
@@ -482,7 +482,7 @@ export const MysteryBlindBoxVault: React.FC = () => {
         <div className="vault-trust-footer">
           <div className="vault-trust-item">
             <Shield className="w-4 h-4 text-amber-400" />
-            <span>Guaranteed Authentic Lumina Seal</span>
+            <span>Guaranteed Authentic HSCraft Seal</span>
           </div>
           <div className="vault-trust-sep">•</div>
           <div className="vault-trust-item">

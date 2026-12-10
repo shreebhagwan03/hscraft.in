@@ -516,7 +516,7 @@ export const Quick3DModal: React.FC<Quick3DModalProps> = ({ product, onClose }) 
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                   <Truck style={{ width: 14, height: 14 }} />
-                  <span>Insured Pan-India Air Delivery (3-5 Days)</span>
+                  <span>Insured Pan-India Delivery (3-5 Days)</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
                   <ShieldCheck style={{ width: 14, height: 14 }} />

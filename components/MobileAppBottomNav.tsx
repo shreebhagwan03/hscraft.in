@@ -9,18 +9,18 @@ import {
   Home,
   LayoutGrid,
   Sparkles,
-  Heart,
+  Layers,
   ShoppingBag,
-  User,
 } from 'lucide-react';
 
 export const MobileAppBottomNav: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
-  const { totalCount, wishlistCount, openCart, isOpen: isCartOpen } = useCart();
+  const { totalCount, openCart, isOpen: isCartOpen } = useCart();
 
   const isHome = pathname === '/';
   const isShop = pathname === '/shop' || pathname.startsWith('/product');
+  const isCollections = pathname === '/collections';
 
   const handleHomeClick = (e: React.MouseEvent) => {
     sounds.playPop(480);
@@ -52,11 +52,8 @@ export const MobileAppBottomNav: React.FC = () => {
     sounds.playPop(520);
   };
 
-  const handleWishlistClick = (e: React.MouseEvent) => {
+  const handleCategoriesClick = () => {
     sounds.playPop(500);
-    if (pathname !== '/shop') {
-      router.push('/shop');
-    }
   };
 
   const handleCartClick = () => {
@@ -109,25 +106,22 @@ export const MobileAppBottomNav: React.FC = () => {
               <Sparkles className="jewel-icon" />
             </div>
           </div>
-          <span className="jewel-label">3D Studio</span>
+          <span className="jewel-label">Studio</span>
         </button>
 
-        {/* TAB 4: WISHLIST */}
-        <button
-          onClick={handleWishlistClick}
-          className="mobile-app-tab-btn"
-          title="Saved Items"
+        {/* TAB 4: CATEGORIES */}
+        <Link
+          href="/collections"
+          onClick={handleCategoriesClick}
+          className={`mobile-app-tab-btn ${isCollections && !isCartOpen ? 'active' : ''}`}
+          title="Categories"
         >
           <div className="tab-icon-wrap">
-            <Heart className="tab-icon" />
-            {wishlistCount > 0 && (
-              <span className="tab-badge-counter badge-ruby">
-                {wishlistCount > 99 ? '99+' : wishlistCount}
-              </span>
-            )}
+            <Layers className="tab-icon" />
+            {isCollections && !isCartOpen && <span className="tab-active-dot" />}
           </div>
-          <span className="tab-label">Saved</span>
-        </button>
+          <span className="tab-label">Categories</span>
+        </Link>
 
         {/* TAB 5: BAG / CART */}
         <button

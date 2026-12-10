@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { sounds } from '@/lib/audio';
 import { useCart } from '@/context/CartContext';
-import { ALL_PRODUCTS, Product } from '@/lib/products-data';
+import { useCatalog } from '@/context/CatalogContext';
+import { Product, mixProductsAcrossCategories } from '@/lib/products-data';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from './ClockPhotoDialPreview';
 import { Quick3DProduct } from './Quick3DModal';
@@ -166,6 +167,7 @@ const FloatingTiltCard: React.FC<{
             alt={product.title}
             className={`airborne-media-img ${isClock ? 'is-clock-img' : ''}`}
             loading="lazy"
+            referrerPolicy="no-referrer"
             style={
               customPhoto && canCustomPhoto
                 ? {
@@ -278,6 +280,19 @@ const FloatingTiltCard: React.FC<{
                 </>
               )}
             </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                sounds.playPop(560);
+                router.push(`/product/${product.id}`);
+              }}
+              className="airborne-mini-buy-btn"
+              title="Buy Now"
+            >
+              <span>Buy</span>
+              <ArrowRight style={{ width: 12, height: 12 }} />
+            </button>
           </div>
         </div>
       </div>
@@ -290,6 +305,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
   onCustomizeFrame,
 }) => {
   const { customPhoto, photoZoom, uploadGlobalPhotoFile, setGlobalCustomPhoto, setPhotoZoom, resetPhotoTransform } = useCart();
+  const { products: activeProducts, categories: firestoreCategories } = useCatalog();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [colsPerRow, setColsPerRow] = useState<number>(5);
 
@@ -307,21 +323,18 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
   }, []);
 
   const categories = [
-    { id: 'all', name: 'All Keepsakes' },
-    { id: 'wall-clocks', name: 'Wall Clocks' },
-    { id: 'acrylic-photos', name: 'Acrylic Wall Art' },
-    { id: 'aluminium-framed-acrylic', name: 'Framed Acrylics' },
-    { id: 'backlit-frames', name: 'LED Backlit' },
-    { id: 'canvas-prints', name: 'Canvas Prints' },
-    { id: 'nameplates', name: 'Nameplates' },
-    { id: 'photobooks', name: 'Photobooks' },
-    { id: 'car-dashboard', name: 'Car Keepsakes' },
+    { id: 'all', name: 'All Products' },
+    ...firestoreCategories.slice(0, 8).map((c) => ({ id: c.id, name: c.name })),
   ];
 
   const filteredProducts =
     selectedCategory === 'all'
-      ? ALL_PRODUCTS.slice(0, 15)
-      : ALL_PRODUCTS.filter((p) => p.category === selectedCategory).slice(0, 15);
+      ? mixProductsAcrossCategories(activeProducts, 15)
+      : activeProducts
+          .filter(
+            (p) => p.category === selectedCategory || p.categoryName === selectedCategory
+          )
+          .slice(0, 15);
 
   // Split products into rows so EVERY row animates independently on scroll
   const productRows: Product[][] = [];
@@ -336,11 +349,11 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
         <div className="airborne-catalog-header">
           <div className="hero-tag-pill" style={{ margin: '0 auto 12px' }}>
             <Sparkles style={{ width: 14, height: 14, color: '#b45309' }} />
-            <span>Airborne 3D Collection</span>
+            <span>HSCraft Store Collection</span>
           </div>
-          <h2>Floating Keepsakes & Bespoke Wonders</h2>
+          <h2>Custom Gifts, Frames &amp; Home Decor</h2>
           <p>
-            Move your cursor across any piece to experience 3D anti-gravity tilt physics. Tap any product to customize and preview in 360° 3D studio.
+            Browse personalized acrylic photo frames, photo collages, custom door nameplates, fridge magnets, keychains, and gifts crafted at HSCraft.
           </p>
         </div>
 
@@ -459,27 +472,45 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
         </div>
 
         {/* 3D Floating Rows — Each Row Animates Independently When Scrolled Into View */}
-        <div key={selectedCategory} className="airborne-rows-stack">
-          {productRows.map((rowItems, rowIdx) => (
-            <motion.div
-              key={`${selectedCategory}-row-${rowIdx}-${colsPerRow}`}
-              className="airborne-grid"
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true, amount: 0.22 }}
-            >
-              {rowItems.map((prod, posInRow) => (
-                <FloatingTiltCard
-                  key={prod.id}
-                  product={prod}
-                  posInRow={posInRow}
-                  colsInRow={rowItems.length}
-                  onOpenInspect={onOpenInspect}
-                />
-              ))}
-            </motion.div>
-          ))}
-        </div>
+        {productRows.length > 0 ? (
+          <div key={selectedCategory} className="airborne-rows-stack">
+            {productRows.map((rowItems, rowIdx) => (
+              <motion.div
+                key={`${selectedCategory}-row-${rowIdx}-${colsPerRow}`}
+                className="airborne-grid"
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.22 }}
+              >
+                {rowItems.map((prod, posInRow) => (
+                  <FloatingTiltCard
+                    key={prod.id}
+                    product={prod}
+                    posInRow={posInRow}
+                    colsInRow={rowItems.length}
+                    onOpenInspect={onOpenInspect}
+                  />
+                ))}
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div
+            style={{
+              textAlign: 'center',
+              padding: '38px 20px',
+              borderRadius: 20,
+              border: '1px dashed rgba(180, 140, 54, 0.35)',
+              background: 'rgba(255, 255, 255, 0.78)',
+              color: '#78716c',
+              fontSize: 14,
+              fontWeight: 600,
+              marginTop: 18,
+            }}
+          >
+            No products available yet. Add products from your store admin to display them here.
+          </div>
+        )}
 
         {/* View All Products in Shop Button */}
         <div className="airborne-view-all-row">
@@ -489,7 +520,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
             className="airborne-explore-more-btn"
           >
             <Sparkles style={{ width: 15, height: 15 }} />
-            <span>Explore All 120+ Keepsakes in Shop</span>
+            <span>View All Products</span>
             <ArrowRight style={{ width: 15, height: 15 }} />
           </Link>
         </div>
@@ -523,7 +554,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
                 marginBottom: 8,
               }}
             >
-              Custom Artisan Atelier
+              Custom Photo Personalization
             </span>
             <h3
               style={{
@@ -537,7 +568,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
               Want a custom frame with your personal photo?
             </h3>
             <p style={{ fontSize: 13.5, color: '#fef3c7', margin: 0, lineHeight: 1.6 }}>
-              Upload your high-res photos directly into our WebGL Frame Studio. Inspect real glass depth, choose 24K gold or solid Nordic oak, and receive your personalized masterpiece.
+              Upload your favorite photo to customize acrylic photo frames, wall collages, clocks, and keepsake gifts right on HSCraft.
             </p>
           </div>
 
@@ -563,7 +594,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
               }}
             >
               <Sparkles style={{ width: 16, height: 16, color: '#b45309' }} />
-              <span>Launch 3D Frame Studio</span>
+              <span>Customize Your Frame</span>
             </button>
 
             <Link
@@ -582,7 +613,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
                 gap: 8,
               }}
             >
-              <span>View All 100+ Products</span>
+              <span>Browse All Products</span>
               <ArrowRight style={{ width: 16, height: 16 }} />
             </Link>
           </div>

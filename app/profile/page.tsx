@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { sounds } from '@/lib/audio';
+import {
+  CustomerProfile,
+  loadCustomerProfile,
+  openCustomerProfileModal,
+  PROFILE_EVENT_NAME,
+} from '@/lib/customer-profile';
 import {
   Coins,
   Send,
@@ -33,12 +39,26 @@ export default function ProfilePage() {
   const [recipientName, setRecipientName] = useState('');
   const [recipientContact, setRecipientContact] = useState('');
   const [sendAmount, setSendAmount] = useState<number>(200);
-  const [giftNote, setGiftNote] = useState('A special gift for you to choose your favorite 3D keepsake from Lumina!');
+  const [giftNote, setGiftNote] = useState('A special gift for you to choose your favorite 3D keepsake from HSCraft!');
   const [sendSuccess, setSendSuccess] = useState(false);
   const [dailyClaimed, setDailyClaimed] = useState(false);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'wallet' | 'orders' | 'vault'>('wallet');
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+
+  useEffect(() => {
+    setProfile(loadCustomerProfile());
+    const onUpdate = () => setProfile(loadCustomerProfile());
+    window.addEventListener(PROFILE_EVENT_NAME, onUpdate);
+    return () => window.removeEventListener(PROFILE_EVENT_NAME, onUpdate);
+  }, []);
+
+  const displayName = profile?.name || 'HSCraft Guest';
+  const displayInitial = displayName.charAt(0).toUpperCase();
+  const displayPhone = profile?.phone || 'Mobile not added yet';
+  const displayId = profile?.id || 'GUEST-PROFILE';
+  const displayCity = profile?.city || 'India';
 
   const handleSendCoinsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,7 +151,7 @@ export default function ProfilePage() {
                 fontWeight: 800,
               }}
             >
-              D
+              {displayInitial}
             </div>
 
             <div>
@@ -146,34 +166,37 @@ export default function ProfilePage() {
                     letterSpacing: '-0.02em',
                   }}
                 >
-                  Deepak Sharma
+                  {displayName}
                 </h1>
-                <span
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playPop(520);
+                    openCustomerProfileModal();
+                  }}
                   style={{
-                    background: 'linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)',
-                    border: '1px solid #d4af37',
-                    color: '#854d0e',
-                    padding: '3px 12px',
+                    background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)',
+                    border: '1px solid #ddd6fe',
+                    color: '#5b21b6',
+                    padding: '4px 12px',
                     borderRadius: 9999,
                     fontSize: 11,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: 0.8,
+                    fontWeight: 700,
+                    cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 5,
-                    boxShadow: '0 2px 6px rgba(180, 140, 54, 0.15)',
                   }}
                 >
-                  <Award style={{ width: 13, height: 13, color: '#b45309' }} />
-                  <span>24K Sovereign VIP</span>
-                </span>
+                  <User style={{ width: 12, height: 12 }} />
+                  <span>{profile ? 'Edit Profile' : 'Set Name & Mobile'}</span>
+                </button>
               </div>
 
               <p style={{ margin: '4px 0 0', fontSize: 13, color: '#78716c' }}>
-                deepak@atelier-lumina.com • Member ID:{' '}
+                {displayPhone} • ID:{' '}
                 <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#b45309' }}>
-                  LUM-2026-8849
+                  {displayId}
                 </span>
               </p>
 
@@ -188,7 +211,7 @@ export default function ProfilePage() {
                 }}
               >
                 <MapPin style={{ width: 13, height: 13, color: '#b45309' }} />
-                <span>Primary Address: Indiranagar, Bengaluru, Karnataka (Air Express Priority)</span>
+                <span>City: {displayCity} (Express Delivery)</span>
               </div>
             </div>
           </div>
@@ -245,7 +268,7 @@ export default function ProfilePage() {
         </div>
 
         {/* ========================================================
-            2. THE LUMINA GIFT COINS WALLET (LITE LUXURY CENTERPIECE)
+            2. THE HSCRAFT GIFT COINS WALLET (LITE LUXURY CENTERPIECE)
             ======================================================== */}
         <div
           style={{
@@ -330,7 +353,7 @@ export default function ProfilePage() {
                     fontStyle: 'italic',
                   }}
                 >
-                  Lumina Coins
+                  HSCraft Coins
                 </span>
               </h2>
 
@@ -343,7 +366,7 @@ export default function ProfilePage() {
                   lineHeight: 1.6,
                 }}
               >
-                1 Lumina Coin = ₹1 Indian Rupee. Har purchase par aapko{' '}
+                1 HSCraft Coin = ₹1 Indian Rupee. Har purchase par aapko{' '}
                 <strong style={{ color: '#b45309' }}>10% coins cashback</strong> milta hai. In coins
                 ko bank mein withdraw nahi kar sakte, par{' '}
                 <strong style={{ color: '#1c1917' }}>
@@ -446,7 +469,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* 3 Clear Pillars of Lumina Coins Rule (Lite Theme Cards) */}
+          {/* 3 Clear Pillars of HSCraft Coins Rule (Lite Theme Cards) */}
           <div
             style={{
               display: 'grid',
@@ -533,7 +556,7 @@ export default function ProfilePage() {
                   2. Doston Ko Gift Bhejein
                 </div>
                 <div style={{ fontSize: 12, color: '#57534e', lineHeight: 1.5 }}>
-                  Coins kisi bhi friend ya family member ko transfer kar sakte hain taaki wo Lumina par
+                  Coins kisi bhi friend ya family member ko transfer kar sakte hain taaki wo HSCraft par
                   apne pasand ka bespoke frame ya gift buy kar sakein.
                 </div>
               </div>
@@ -864,7 +887,7 @@ export default function ProfilePage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <Truck style={{ width: 14, height: 14, color: '#b45309' }} />
-                    <span>Bluedart Air Express: AWB 784910284</span>
+                    <span>Bluedart Express: AWB 784910284</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                     <ShieldCheck style={{ width: 14, height: 14, color: '#059669' }} />
@@ -1129,7 +1152,7 @@ export default function ProfilePage() {
                 </h3>
                 <p style={{ fontSize: 13, color: '#57534e', margin: '0 0 16px', lineHeight: 1.5 }}>
                   Gift coins transferred to <strong>{recipientName || recipientContact}</strong>. They
-                  can use these coins immediately to buy any keepsake on LUMINA 3D Atelier!
+                  can use these coins immediately to buy any keepsake on HSCraft 3D Atelier!
                 </p>
                 <div style={{ fontSize: 12, color: '#b45309', fontWeight: 700 }}>
                   A celebration SMS and gift certificate link has been sent!
@@ -1156,7 +1179,7 @@ export default function ProfilePage() {
                   </div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#1c1917' }}>
-                      Gift Lumina Coins
+                      Gift HSCraft Coins
                     </h3>
                     <p style={{ margin: '2px 0 0', fontSize: 12, color: '#78716c' }}>
                       Share coins with friends so they can choose their own gift!
@@ -1342,7 +1365,7 @@ export default function ProfilePage() {
                   }}
                 >
                   🔒 <strong>Policy Note:</strong> Yeh coins non-withdrawable hain (bank cash-out
-                  nahi hoga). Aapka dost in coins se Lumina par kisi bhi bespoke frame ya luxury
+                  nahi hoga). Aapka dost in coins se HSCraft par kisi bhi bespoke frame ya luxury
                   gift hamper ki <strong>100% shopping freely</strong> kar sakta hai!
                 </div>
 
@@ -1370,7 +1393,7 @@ export default function ProfilePage() {
                   }}
                 >
                   <Send style={{ width: 16, height: 16 }} />
-                  <span>Transfer {sendAmount} Lumina Coins Now</span>
+                  <span>Transfer {sendAmount} HSCraft Coins Now</span>
                 </button>
               </form>
             )}

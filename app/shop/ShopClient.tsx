@@ -4,17 +4,16 @@ import React, { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { sounds } from '@/lib/audio';
 import { ProductCategory, Product } from '@/lib/products-data';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from '@/components/ClockPhotoDialPreview';
-import { MagicalHeroScene } from '@/components/MagicalHeroScene';
 import {
   ShoppingBag,
   Star,
   Eye,
   Heart,
-  ChevronLeft,
   ChevronRight,
   Sparkles,
   ShieldCheck,
@@ -25,7 +24,6 @@ import {
   Gift,
   X,
   Flame,
-  Edit3,
   ArrowRight,
   Layers,
   Smile,
@@ -34,6 +32,7 @@ import {
   Upload,
   ZoomIn,
   ZoomOut,
+  Search,
 } from 'lucide-react';
 
 interface ShopClientProps {
@@ -56,16 +55,35 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     setPhotoZoom,
     resetPhotoTransform,
   } = useCart();
+  const {
+    products: firestoreProducts,
+    categories: firestoreCategories,
+    isCatalogLoaded,
+  } = useCatalog();
+  const activeProducts = firestoreProducts.length > 0 ? firestoreProducts : products;
+  const activeCategories = firestoreCategories.length > 0 ? firestoreCategories : categories;
+
   const searchParams = useSearchParams();
   const router = useRouter();
 
   const urlCategory = searchParams?.get('category');
+  const urlQuery = searchParams?.get('q') || '';
   const [selectedCat, setSelectedCat] = useState<string>(urlCategory || initialCategory || 'all');
+  const [searchQuery, setSearchQuery] = useState<string>(urlQuery);
   const [addedId, setAddedId] = useState<string | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
+  React.useEffect(() => {
+    if (urlCategory) {
+      setSelectedCat(urlCategory);
+    }
+  }, [urlCategory]);
+
+  React.useEffect(() => {
+    setSearchQuery(urlQuery);
+  }, [urlQuery]);
+
   const productCarouselRef = useRef<HTMLDivElement>(null);
-  const categoryCarouselRef = useRef<HTMLDivElement>(null);
 
   const categoryEmojiMap: Record<string, string> = {
     'acrylic-photos': '🖼️',
@@ -83,51 +101,46 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     'wall-clocks': '🕰️',
   };
 
-  // Horizontal 3D Bubble Category Cards
+  // Vertical Sidebar Bubble Category Cards
   const horizontalCategories = useMemo(() => {
-    return (categories || []).map((cat) => ({
+    return (activeCategories || []).map((cat) => ({
       id: cat.id,
       label: cat.name,
       emoji: categoryEmojiMap[cat.id] || '🎁',
       img: cat.image,
     }));
-  }, [categories]);
-
-  // Left Sidebar Floating Dock Items
-  const sidebarDockItems = useMemo(() => {
-    return (categories || []).slice(0, 8).map((cat) => ({
-      id: cat.id,
-      label: cat.name.split(' ')[0] || cat.name,
-      emoji: categoryEmojiMap[cat.id] || '🎁',
-    }));
-  }, [categories]);
+  }, [activeCategories]);
 
   // Trending Filter Tabs
   const trendingTabs = useMemo(() => {
     const tabs = [{ id: 'all', label: 'All Products' }];
-    (categories || []).forEach((cat) => {
+    (activeCategories || []).forEach((cat) => {
       tabs.push({ id: cat.id, label: cat.name });
     });
     return tabs;
-  }, [categories]);
+  }, [activeCategories]);
 
-  // Filter products based on selected category
+  // Filter products based on selected category and search query
   const filteredProducts = useMemo(() => {
-    if (selectedCat === 'all') return products;
-    return products.filter((p) => p.category === selectedCat);
-  }, [products, selectedCat]);
+    const byCat =
+      selectedCat === 'all'
+        ? activeProducts
+        : activeProducts.filter((p) => p.category === selectedCat);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return byCat;
+    return byCat.filter(
+      (p) =>
+        p.title.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.specs.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q)
+    );
+  }, [activeProducts, selectedCat, searchQuery]);
 
   const handleCategorySelect = (catId: string) => {
     sounds.playPop(480);
     setSelectedCat(catId);
-  };
-
-  const scrollCategoryCarousel = (direction: 'left' | 'right') => {
-    sounds.playPop(460);
-    if (categoryCarouselRef.current) {
-      const scrollAmount = direction === 'left' ? -260 : 260;
-      categoryCarouselRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    }
   };
 
   const scrollProductCarousel = (direction: 'left' | 'right') => {
@@ -189,6 +202,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
         alt={p.title}
         className={imgClassName}
         loading="lazy"
+        referrerPolicy="no-referrer"
         style={
           customPhoto && canCustom
             ? { transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})` }
@@ -197,6 +211,41 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
       />
     );
   };
+
+  // Shared compact 2-button action row: Add to Cart + Shop Now
+  const renderCardActions = (p: Product, addClass: string, isAdded: boolean) => (
+    <div className="shop-card-btn-row">
+      <button
+        type="button"
+        className={`${addClass} shop-btn-compact ${isAdded ? 'added' : ''}`}
+        onClick={(e) => handleAddToCart(p, e)}
+      >
+        {isAdded ? (
+          <>
+            <Check className="w-3.5 h-3.5" />
+            <span>Added!</span>
+          </>
+        ) : (
+          <>
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Add to Cart</span>
+          </>
+        )}
+      </button>
+      <button
+        type="button"
+        className="shop-btn-now"
+        onClick={(e) => {
+          e.stopPropagation();
+          sounds.playPop(520);
+          router.push(`/product/${p.id}`);
+        }}
+      >
+        <span>Shop Now</span>
+        <ArrowRight className="w-3 h-3" />
+      </button>
+    </div>
+  );
 
   // Get card badges matching screenshot
   const getBadgeStyle = (idx: number, productBadge: string) => {
@@ -212,140 +261,53 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
       <div className="magical-shop-layout">
 
         {/* ========================================================================= */}
-        {/* 1. LEFT FLOATING VERTICAL CATEGORY DOCK (Matching Screenshot)             */}
+        {/* 1. LEFT VERTICAL CATEGORY BUBBLES SIDEBAR                                 */}
         {/* ========================================================================= */}
         <aside className="magical-sidebar-dock">
-          <div className="dock-inner-pill">
-            {sidebarDockItems.map((item) => {
-              const isActive = selectedCat === item.id;
+          <div className="category-bubbles-scroll">
+            <button
+              className={`cat-bubble-card ${selectedCat === 'all' ? 'active-bubble' : ''}`}
+              onClick={() => handleCategorySelect('all')}
+            >
+              <div className="bubble-visual-wrap">
+                <span style={{ fontSize: 24 }}>✨</span>
+              </div>
+              <span className="bubble-title">All Products</span>
+            </button>
+
+            {horizontalCategories.map((cat) => {
+              const isSelected = selectedCat === cat.id;
               return (
                 <button
-                  key={item.id}
-                  className={`dock-item-btn ${isActive ? 'active' : ''}`}
-                  onClick={() => handleCategorySelect(item.id)}
-                  title={item.label}
+                  key={cat.id}
+                  className={`cat-bubble-card ${isSelected ? 'active-bubble' : ''}`}
+                  onClick={() => handleCategorySelect(cat.id)}
                 >
-                  <span className="dock-emoji">{item.emoji}</span>
-                  <span className="dock-label">{item.label}</span>
+                  <div className="bubble-visual-wrap">
+                    <img src={cat.img} alt={cat.label} className="bubble-real-thumb" />
+                    <span className="bubble-floating-emoji">{cat.emoji}</span>
+                  </div>
+                  <span className="bubble-title">{cat.label}</span>
                 </button>
               );
             })}
           </div>
-
-          {/* Decorative Corner Gift Box (Bottom-Left) */}
-          <div className="dock-corner-gift-decor">
-            <span className="corner-gift-emoji">🎁</span>
-          </div>
         </aside>
 
         {/* ========================================================================= */}
-        {/* 2. MAIN CONTENT STAGE (Right of Dock)                                     */}
+        {/* 2. MAIN CONTENT STAGE (Right of Sidebar)                                  */}
         {/* ========================================================================= */}
         <main className="magical-main-content">
 
-          {/* TOP HERO BANNER (Matching Screenshot) */}
-          <section className="magical-hero-banner">
-            <div className="hero-banner-content">
-              {/* Top Tag Pill */}
-              <div className="hero-occasion-pill">
-                <span className="pill-heart">🎁</span>
-                <span>Gifts for Every Occasion</span>
-              </div>
-
-              {/* Headline with Purple-Pink Gradient & Hand-Drawn Heart */}
-              <h1 className="hero-main-title">
-                Discover Our{' '}
-                <span className="gradient-unique-text">Unique Collection</span>
-                <span className="heart-sketch-decor">♡</span>
-              </h1>
-
-              {/* Subtitle */}
-              <p className="hero-subtitle">
-                Custom Acrylic Photos, Designer Nameplates & Personalized Keepsakes Handcrafted with Love.
-              </p>
-
-              {/* CTA Buttons */}
-              <div className="hero-buttons-row">
-                <button
-                  className="btn-shop-now-purple"
-                  onClick={() => {
-                    sounds.playPop(520);
-                    productCarouselRef.current?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                >
-                  <span>Shop Now</span>
-                  <ArrowRight className="w-4 h-4 ml-1.5" />
-                </button>
-
-                <Link
-                  href="/customizer"
-                  className="btn-personalize-outline"
-                  onClick={() => sounds.playPop(500)}
-                >
-                  <Edit3 className="w-4 h-4 mr-1.5 text-purple-600" />
-                  <span>Personalize a Gift</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* 3D Visual Montage on Right (Open Gift Box with Bear, Train, Wooden Frame & Greeting Card) */}
-            <div className="hero-banner-3d-scene">
-              <MagicalHeroScene />
-            </div>
-          </section>
-
           {/* ========================================================================= */}
-          {/* 3. HORIZONTAL CATEGORY CAROUSEL BUBBLES (Matching Screenshot)             */}
-          {/* ========================================================================= */}
-          <section className="magical-category-carousel-section">
-            {/* Left Scroll Arrow */}
-            <button
-              className="carousel-nav-arrow arrow-left"
-              onClick={() => scrollCategoryCarousel('left')}
-              title="Previous Categories"
-            >
-              <ChevronLeft className="w-4 h-4 text-purple-700" />
-            </button>
-
-            {/* Scrolling Bubble Cards */}
-            <div className="category-bubbles-scroll" ref={categoryCarouselRef}>
-              {horizontalCategories.map((cat) => {
-                const isSelected = selectedCat === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    className={`cat-bubble-card ${isSelected ? 'active-bubble' : ''}`}
-                    onClick={() => handleCategorySelect(cat.id)}
-                  >
-                    <div className="bubble-visual-wrap">
-                      <img src={cat.img} alt={cat.label} className="bubble-real-thumb" />
-                      <span className="bubble-floating-emoji">{cat.emoji}</span>
-                    </div>
-                    <span className="bubble-title">{cat.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right Scroll Arrow */}
-            <button
-              className="carousel-nav-arrow arrow-right"
-              onClick={() => scrollCategoryCarousel('right')}
-              title="Next Categories"
-            >
-              <ChevronRight className="w-4 h-4 text-purple-700" />
-            </button>
-          </section>
-
-          {/* ========================================================================= */}
-          {/* 4. TRENDING PRODUCTS SECTION                                              */}
+          {/* 3. TRENDING PRODUCTS SECTION                                              */}
           {/* ========================================================================= */}
           <section className="magical-trending-section">
             <div className="trending-header-row">
               {/* Title with Flame and Wavy Stroke */}
               <div className="trending-title-wrap">
                 <span className="flame-ico">🔥</span>
-                <h2 className="trending-heading">Trending Products</h2>
+                <h2 className="trending-heading">HSCraft&apos;s Products</h2>
                 <span className="wavy-decor">~</span>
                 {selectedCat !== 'all' && (
                   <span className="trending-active-cat-badge">
@@ -353,119 +315,203 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                   </span>
                 )}
               </div>
-
-              {/* View All Link */}
-              <button
-                className="btn-view-all-link"
-                onClick={() => handleCategorySelect('all')}
-              >
-                <span>View All Products</span>
-                <ArrowRight className="w-3.5 h-3.5 ml-1" />
-              </button>
             </div>
 
-            {/* Global Photo Upload + Zoom Bar for Shop Grid */}
+            {/* Sticky Single Row: Product Search + Upload Photo Controls */}
             <div
+              className="shop-sticky-search-row"
               style={{
+                position: 'sticky',
+                top: 92,
+                zIndex: 35,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
-                gap: 10,
-                marginBottom: 18,
-                padding: '10px 16px',
-                borderRadius: 14,
-                background: 'rgba(255, 255, 255, 0.94)',
-                border: '1px solid rgba(180, 140, 54, 0.25)',
-                boxShadow: '0 4px 14px rgba(120, 80, 30, 0.06)',
+                gap: 12,
+                marginBottom: 14,
+                padding: '10px 12px',
+                borderRadius: 20,
+                background: 'rgba(250, 245, 255, 0.92)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
+                boxShadow: '0 8px 24px rgba(56, 42, 28, 0.06)',
               }}
             >
-              <label
+              {/* Search Input */}
+              <div
                 style={{
-                  display: 'inline-flex',
+                  flex: '1 1 280px',
+                  display: 'flex',
                   alignItems: 'center',
-                  gap: 6,
-                  padding: '7px 14px',
-                  borderRadius: 999,
-                  background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
-                  border: '1.5px dashed #d97706',
-                  color: '#92400e',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
+                  gap: 10,
+                  padding: '9px 16px',
+                  borderRadius: 9999,
+                  background: '#ffffff',
+                  border: '1.5px solid rgba(180, 140, 54, 0.3)',
+                  boxShadow: '0 4px 16px rgba(120, 80, 30, 0.06)',
                 }}
               >
-                <Upload className="w-3.5 h-3.5" />
-                <span>
-                  {customPhoto
-                    ? '✓ Photo Applied to All Products • Upload New Photo'
-                    : 'Upload Photo Once → Auto-Apply to All Frames & Clocks'}
-                </span>
+                <Search className="w-4 h-4 text-amber-700" style={{ flexShrink: 0 }} />
                 <input
-                  type="file"
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      await uploadGlobalPhotoFile(file);
-                      sounds.playPop(560);
-                      e.target.value = '';
-                    }
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products by name, category, or style..."
+                  aria-label="Search products"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    border: 'none',
+                    outline: 'none',
+                    background: 'transparent',
+                    fontSize: 13.5,
+                    fontWeight: 500,
+                    color: '#1c1917',
                   }}
                 />
-              </label>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    style={{
+                      border: 'none',
+                      background: '#fef3c7',
+                      color: '#92400e',
+                      borderRadius: 9999,
+                      padding: '4px 10px',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                )}
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    color: '#78716c',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {filteredProducts.length} {filteredProducts.length === 1 ? 'Product' : 'Products'}
+                </span>
+              </div>
 
-              {customPhoto && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
-                    title="Zoom Out"
-                    style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #d6d3d1', background: '#faf8f5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <ZoomOut className="w-3.5 h-3.5 text-stone-700" />
-                  </button>
-                  <span style={{ fontSize: 11.5, fontWeight: 800, fontFamily: 'monospace', color: '#b45309', minWidth: 38, textAlign: 'center' }}>
-                    {Math.round(photoZoom * 100)}%
+              {/* Upload Photo + Zoom Controls */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                }}
+              >
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '9px 16px',
+                    borderRadius: 9999,
+                    background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                    border: '1.5px dashed #d97706',
+                    color: '#92400e',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>
+                    {customPhoto
+                      ? '✓ Photo Applied • Change'
+                      : 'Upload Photo Once → Apply to All'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))}
-                    title="Zoom In"
-                    style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #d6d3d1', background: '#faf8f5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <ZoomIn className="w-3.5 h-3.5 text-stone-700" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={resetPhotoTransform}
-                    title="Reset Zoom & Position"
-                    style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #e7e5e4', background: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-stone-600" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGlobalCustomPhoto(null)}
-                    style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #fecaca', background: '#fff1f2', color: '#be123c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        await uploadGlobalPhotoFile(file);
+                        sounds.playPop(560);
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </label>
+
+                {customPhoto && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+                      title="Zoom Out"
+                      style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #d6d3d1', background: '#faf8f5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <ZoomOut className="w-3.5 h-3.5 text-stone-700" />
+                    </button>
+                    <span style={{ fontSize: 11.5, fontWeight: 800, fontFamily: 'monospace', color: '#b45309', minWidth: 38, textAlign: 'center' }}>
+                      {Math.round(photoZoom * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoZoom((z) => Math.min(2.5, Number((z + 0.1).toFixed(2))))}
+                      title="Zoom In"
+                      style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #d6d3d1', background: '#faf8f5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <ZoomIn className="w-3.5 h-3.5 text-stone-700" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetPhotoTransform}
+                      title="Reset Zoom & Position"
+                      style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #e7e5e4', background: '#ffffff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 text-stone-600" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGlobalCustomPhoto(null)}
+                      style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #fecaca', background: '#fff1f2', color: '#be123c', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Products Grid */}
             <div className="trending-carousel-wrapper">
               {/* Product Cards Grid */}
               <div className="trending-products-track" ref={productCarouselRef}>
-                {filteredProducts.map((p, idx) => {
+                {!isCatalogLoaded && filteredProducts.length === 0 ? (
+                  <div style={{ padding: '48px 24px', textAlign: 'center', width: '100%', color: '#78716c', fontWeight: 600 }}>
+                    Loading HSCraft products...
+                  </div>
+                ) : filteredProducts.length === 0 ? (
+                  <div style={{ padding: '48px 24px', textAlign: 'center', width: '100%', color: '#78716c', fontWeight: 600 }}>
+                    No products found in this category yet. Upload or add products in HSCraft Admin to display them here.
+                  </div>
+                ) : (
+                  filteredProducts.map((p, idx) => {
                   const wishlisted = isWishlisted(p.id);
                   const isAdded = addedId === p.id;
-                  const discountPercent = Math.round(
-                    ((p.originalPrice - p.price) / p.originalPrice) * 100
-                  );
+                  const discountPercent =
+                    p.originalPrice > p.price && p.originalPrice > 0
+                      ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100)
+                      : 0;
                   const badgeInfo = getBadgeStyle(idx, p.badge);
                   const animVariant = idx % 6;
                   const floatDelay = idx % 5;
@@ -516,12 +562,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-purple-pill-add ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? (<><Check className="w-4 h-4 text-emerald-200" /><span>Added!</span></>) : (<><ShoppingBag className="w-4 h-4" /><span>Add to Cart</span></>)}
-                            </button>
+                            {renderCardActions(p, 'btn-purple-pill-add', isAdded)}
                           </div>
                         </div>
                       )}
@@ -562,12 +603,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-arch-add-cart ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? (<><Check className="w-4 h-4 text-emerald-600" /><span>Added!</span></>) : (<><ShoppingBag className="w-4 h-4" /><span>Add to Cart</span></>)}
-                            </button>
+                            {renderCardActions(p, 'btn-arch-add-cart', isAdded)}
                           </div>
                         </div>
                       )}
@@ -612,12 +648,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-ribbon-banner ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? (<><Check className="w-4 h-4" /><span>Added!</span></>) : (<><ShoppingBag className="w-4 h-4" /><span>Add to Cart</span></>)}
-                            </button>
+                            {renderCardActions(p, 'btn-ribbon-banner', isAdded)}
                           </div>
                         </div>
                       )}
@@ -666,12 +697,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-ticket-add ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? '✓ Added' : '🎟️ Add to Cart'}
-                            </button>
+                            {renderCardActions(p, 'btn-ticket-add', isAdded)}
                           </div>
                         </div>
                       )}
@@ -711,12 +737,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-hex-add ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? 'Added!' : 'Add to Cart'}
-                            </button>
+                            {renderCardActions(p, 'btn-hex-add', isAdded)}
                           </div>
                         </div>
                       )}
@@ -759,12 +780,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-orbit-add ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? (<><Check className="w-3.5 h-3.5" /><span>Added!</span></>) : (<><ShoppingBag className="w-3.5 h-3.5" /><span>Add to Cart</span></>)}
-                            </button>
+                            {renderCardActions(p, 'btn-orbit-add', isAdded)}
                           </div>
                         </div>
                       )}
@@ -808,12 +824,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                                 <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                                 {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                               </div>
-                              <button
-                                className={`btn-purple-pill-add ${isAdded ? 'added' : ''}`}
-                                onClick={(e) => handleAddToCart(p, e)}
-                              >
-                                {isAdded ? (<><Check className="w-4 h-4 text-emerald-200" /><span>Added!</span></>) : (<><ShoppingBag className="w-4 h-4" /><span>Add to Cart</span></>)}
-                              </button>
+                              {renderCardActions(p, 'btn-purple-pill-add', isAdded)}
                             </div>
                           </div>
                         </div>
@@ -854,12 +865,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                               <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
                               {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
                             </div>
-                            <button
-                              className={`btn-neu-add-cart ${isAdded ? 'added' : ''}`}
-                              onClick={(e) => handleAddToCart(p, e)}
-                            >
-                              {isAdded ? (<><Check className="w-3.5 h-3.5 text-emerald-600" /><span>Added!</span></>) : (<><ShoppingBag className="w-3.5 h-3.5" /><span>Add to Cart</span></>)}
-                            </button>
+                            {renderCardActions(p, 'btn-neu-add-cart', isAdded)}
                           </div>
                         </div>
                       )}
@@ -868,7 +874,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                       <div className="card-ground-shadow" />
                     </div>
                   );
-                })}
+                }))}
               </div>
 
               {/* Right Carousel Arrow */}

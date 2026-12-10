@@ -6,6 +6,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
+import { useCatalog } from '@/context/CatalogContext';
 import { sounds } from '@/lib/audio';
 import {
   Gift,
@@ -76,158 +77,8 @@ export interface BagProduct {
   accentColor: string;
 }
 
-export const BAG_SURPRISE_PRODUCTS: BagProduct[] = [
-  {
-    id: 'gift-trunk-1',
-    title: 'Imperial Ruby Velvet Gift Trunk',
-    category: 'Luxury Unboxing',
-    price: 2999,
-    originalPrice: 3899,
-    image: '/assets/products/velvet-gift-hamper.jpg',
-    badge: 'Artisan Ribbon',
-    rating: 5.0,
-    reviews: 142,
-    specs: 'Hand-Stitched Velvet • 24K Gold Clasp • Satin Silk Bow',
-    description:
-      'Ceremonial gift chest that unties with gentle silk ribbons, opening to reveal sparkling personalized crystal keepsakes inside.',
-    accentColor: '#e11d48',
-  },
-  {
-    id: 'crystal-cube-2',
-    title: 'Starlight Laser Optical Crystal Cube',
-    category: 'Optical Keepsakes',
-    price: 3499,
-    originalPrice: 4299,
-    image: '/assets/products/crystal-memory-cube.jpg',
-    badge: 'Prismatic Glow',
-    rating: 5.0,
-    reviews: 98,
-    specs: 'Sub-Surface Micro Laser • K9 Optic Glass • LED Base Stand',
-    description:
-      'High-refractive optical crystal capturing thousands of light prisms. Laser-etched deep inside with microscopic 3D precision.',
-    accentColor: '#0284c7',
-  },
-  {
-    id: 'rosette-chest-3',
-    title: 'Rosette Silk Blossom Keepsake Chest',
-    category: 'Bespoke Celebration',
-    price: 2499,
-    originalPrice: 3299,
-    image: '/assets/products/rosette-gift-chest.jpg',
-    badge: 'Silk Keepsake',
-    rating: 4.9,
-    reviews: 116,
-    specs: 'Silk Petal Arrangement • Satin Gold Ribbon • Scented Base',
-    description:
-      'Handcrafted silk blossoms surrounding an interior keepsake cavity for jewelry, luxury letters, or anniversary mementos.',
-    accentColor: '#ec4899',
-  },
-  {
-    id: 'mini-gold-frame-4',
-    title: 'The Royal Champagne 24K Gold Floating Frame',
-    category: 'Signature Keepsake',
-    price: 4499,
-    originalPrice: 5999,
-    image: '/assets/products/royal-gold-frame.jpg',
-    badge: '24K Beveled Gold',
-    rating: 5.0,
-    reviews: 184,
-    specs: '24K Gold Leaf • Dual Museum Glass • Anti-UV 99%',
-    description:
-      'Solid brass molding with hand-burnished 24K gold foil. Your photo appears to float weightlessly in zero-gravity clarity.',
-    accentColor: '#d4af37',
-  },
-  {
-    id: 'art-toy-mecha-5',
-    title: 'Mecha Bear Liquid Chrome Art Toy',
-    category: 'Collector Edition',
-    price: 3999,
-    originalPrice: 4999,
-    image: '/assets/products/art-toy-collector.jpg',
-    badge: 'Limited (1 of 250)',
-    rating: 5.0,
-    reviews: 76,
-    specs: 'Mirror Chrome Lacquer • Articulated Limbs • 28cm Tall',
-    description:
-      'Sculpted with liquid chrome porcelain lacquer that mirrors every beam of light in your room. An eye-catching luxury centerpiece.',
-    accentColor: '#64748b',
-  },
-  {
-    id: 'celestial-orb-6',
-    title: 'Celestial Starlight Hand-Blown Glass Orb',
-    category: 'Ambient Keepsakes',
-    price: 2799,
-    originalPrice: 3499,
-    image: '/assets/products/crystal-memory-cube.jpg',
-    badge: 'Ethereal Glow',
-    rating: 4.9,
-    reviews: 88,
-    specs: 'Hand-Blown Borosilicate • Micro LED Stardust • Touch Switch',
-    description:
-      'Captures a miniature galaxy inside hand-blown optical glass, glowing with 2700K starry warmth at night.',
-    accentColor: '#f59e0b',
-  },
-  {
-    id: 'nordic-grain-frame-7',
-    title: 'Nordic Scandi Natural Grain Warm Oak Frame',
-    category: 'Bespoke Keepsake',
-    price: 3499,
-    originalPrice: 4299,
-    image: '/assets/products/scandi-oak-frame.jpg',
-    badge: 'Organic White Oak',
-    rating: 4.8,
-    reviews: 122,
-    specs: 'Seasoned Scandinavian Oak • Recessed Shadowbox • Natural Wax',
-    description:
-      'Milled from sustainably harvested white oak with tactile organic grain and deep shadowbox border.',
-    accentColor: '#b88652',
-  },
-  {
-    id: 'grand-hamper-8',
-    title: 'Grand Heritage Ceremonial Gold Hamper',
-    category: 'Royal Unboxing',
-    price: 4999,
-    originalPrice: 6299,
-    image: '/assets/products/unboxing-moment.jpg',
-    badge: 'Grand Celebration',
-    rating: 5.0,
-    reviews: 64,
-    specs: 'Embossed Gold Brocade • Brass Padlock • 5 Keepsakes Inside',
-    description:
-      'A ceremonial royal chest lined with satin silk, designed for landmark weddings and grand milestone celebrations.',
-    accentColor: '#d4af37',
-  },
-  {
-    id: 'antique-filigree-9',
-    title: 'Florentine Antique Heritage Filigree Keepsake',
-    category: 'Baroque Heirloom',
-    price: 4999,
-    originalPrice: 6499,
-    image: '/assets/products/couple-portrait.jpg',
-    badge: 'Vintage Baroque',
-    rating: 5.0,
-    reviews: 147,
-    specs: 'Cast Brass Relief • Amber Patina • Archival Velvet Back',
-    description:
-      'Hand-cast classical Renaissance filigree motifs rubbed with warm antiquing amber paste.',
-    accentColor: '#c59b27',
-  },
-  {
-    id: 'aurora-prism-10',
-    title: 'Aurora Borealis Dichroic Infinity Prism',
-    category: 'Collector Masterpiece',
-    price: 5999,
-    originalPrice: 7499,
-    image: '/assets/products/crystal-memory-cube.jpg',
-    badge: 'Final Grand Keepsake (10/10)',
-    rating: 5.0,
-    reviews: 210,
-    specs: 'Optical Dichroic Coating • 360 Spectrum Split • Solid K9 Crystal',
-    description:
-      'The crown jewel keepsake of our Gift Atelier. Casts shifting kaleidoscopic rainbows as ambient light strikes each facet.',
-    accentColor: '#a855f7',
-  },
-];
+const BAG_ACCENT_COLORS = ['#e11d48', '#0284c7', '#ec4899', '#d4af37', '#64748b', '#f59e0b', '#b88652', '#a855f7'];
+export const BAG_SURPRISE_PRODUCTS: BagProduct[] = [];
 
 // 12 Explosive Flying Shards ("Parkhache") with specific radial vectors
 const EXPLOSIVE_SHARDS = [
@@ -265,14 +116,51 @@ export const TumblingGiftBagSection: React.FC = () => {
 
   const [activeIdx, setActiveIdx] = useState(0);
   const [isExploded, setIsExploded] = useState(false);
-  const [isAdded, setIsAdded] = useState(false);
+  const [addedProductId, setAddedProductId] = useState<string | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(1200);
+  const touchStartXRef = useRef<number | null>(null);
   const maxIdxRef = useRef(0);
+
+  useEffect(() => {
+    const updateViewport = () => setViewportWidth(window.innerWidth);
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
 
   // 3D Mouse Tilt for Closed Chest
   const [mouseTilt, setMouseTilt] = useState({ x: 0, y: 0 });
 
   const { addToCart } = useCart();
-  const activeProduct = BAG_SURPRISE_PRODUCTS[activeIdx];
+  const { products: firestoreProducts } = useCatalog();
+  const bagProducts: BagProduct[] = React.useMemo(() => {
+    const giftOnly = firestoreProducts
+      .filter((p) => {
+        const cat = p.category.toLowerCase();
+        const catName = (p.categoryName || '').toLowerCase();
+        return cat === 'gift-item' || cat.includes('gift') || catName.includes('gift');
+      })
+      .sort((a, b) => (b.price > 0 ? 1 : 0) - (a.price > 0 ? 1 : 0));
+
+    return giftOnly.slice(0, 10).map((p, idx) => ({
+      id: p.id,
+      title: p.title,
+      category: p.categoryName || p.category,
+      price: p.price,
+      originalPrice: p.originalPrice,
+      image: p.image,
+      badge: p.badge || p.categoryName || 'Curated',
+      rating: p.rating || 5.0,
+      reviews: p.reviews || 0,
+      specs: p.specs,
+      description: p.description,
+      accentColor: BAG_ACCENT_COLORS[idx % BAG_ACCENT_COLORS.length],
+    }));
+  }, [firestoreProducts]);
+  const bagCountRef = useRef(bagProducts.length);
+  bagCountRef.current = bagProducts.length;
+  const safeActiveIdx = bagProducts.length > 0 ? Math.min(activeIdx, bagProducts.length - 1) : 0;
+  const activeProduct = bagProducts[safeActiveIdx];
 
   // Ref to ensure audio/confetti only fires once per downward scroll crossing
   const hasBlastedRef = useRef(false);
@@ -406,11 +294,12 @@ export const TumblingGiftBagSection: React.FC = () => {
           }
 
           // 2. Downward scroll advances products at a slow, luxurious pace (p = 0.08 to 0.88)
-          if (p >= 0.08 && p <= 0.88) {
+          const count = bagCountRef.current;
+          if (count > 0 && p >= 0.08 && p <= 0.88) {
             const mappedProgress = (p - 0.08) / 0.80;
             const calculatedIdx = Math.min(
-              Math.floor(mappedProgress * BAG_SURPRISE_PRODUCTS.length),
-              BAG_SURPRISE_PRODUCTS.length - 1
+              Math.floor(mappedProgress * count),
+              count - 1
             );
 
             // FORWARD ONLY on scroll down:
@@ -422,11 +311,11 @@ export const TumblingGiftBagSection: React.FC = () => {
             }
           }
 
-          // 3. Last product stays locked at the end (idx = 9) when p > 0.88
-          if (p > 0.88) {
-            if (maxIdxRef.current !== BAG_SURPRISE_PRODUCTS.length - 1) {
-              maxIdxRef.current = BAG_SURPRISE_PRODUCTS.length - 1;
-              setActiveIdx(BAG_SURPRISE_PRODUCTS.length - 1);
+          // 3. Last product stays locked at the end when p > 0.88
+          if (count > 0 && p > 0.88) {
+            if (maxIdxRef.current !== count - 1) {
+              maxIdxRef.current = count - 1;
+              setActiveIdx(count - 1);
             }
           }
         },
@@ -445,13 +334,18 @@ export const TumblingGiftBagSection: React.FC = () => {
       id: product.id,
       title: product.title,
       category: product.category,
-      variant: 'LUMINA BESPOKE GIFT PACK',
+      variant: 'HSCRAFT BESPOKE GIFT PACK',
       price: product.price,
       image: product.image,
     });
-    setIsAdded(true);
-    setTimeout(() => setIsAdded(false), 2400);
+    setAddedProductId(product.id);
+    setTimeout(() => setAddedProductId((curr) => (curr === product.id ? null : curr)), 2400);
   };
+
+  const isMobileView = viewportWidth < 768;
+  const isTabletView = viewportWidth >= 768 && viewportWidth < 1100;
+  const carouselCardWidth = isMobileView ? Math.min(248, Math.max(208, viewportWidth - 110)) : 256;
+  const carouselStepX = carouselCardWidth + (isMobileView ? 28 : isTabletView ? 28 : 34);
 
   return (
     <div
@@ -480,7 +374,7 @@ export const TumblingGiftBagSection: React.FC = () => {
           flexDirection: 'column',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: '96px 24px 16px',
+          padding: isMobileView ? '80px 12px 76px' : '96px 24px 24px',
           boxSizing: 'border-box',
           background: 'radial-gradient(ellipse at 50% 50%, rgba(212, 175, 55, 0.14) 0%, rgba(250, 248, 245, 0.88) 65%, #fdfbf7 100%)',
         }}
@@ -528,7 +422,7 @@ export const TumblingGiftBagSection: React.FC = () => {
             }}
           >
             <Gift style={{ width: 13, height: 13, color: '#e11d48' }} />
-            <span>Section 04 • The Royal Gift Box Explosion</span>
+            <span>Personalized Gift Collection</span>
           </div>
 
           <h2
@@ -542,11 +436,11 @@ export const TumblingGiftBagSection: React.FC = () => {
               lineHeight: 1.15,
             }}
           >
-            The Imperial Gift Chest <span style={{ fontStyle: 'italic', color: '#b45309' }}>Blast Ritual</span>
+            Curated Gifts &amp; <span style={{ fontStyle: 'italic', color: '#b45309' }}>Custom Keepsakes</span>
           </h2>
 
           <p style={{ fontSize: 12, color: '#57534e', margin: '0 auto', maxWidth: 740, lineHeight: 1.35 }}>
-            Scroll down slowly to witness the ceremonial blast — watch our handcrafted velvet gift box shatter outward with flying golden ribbons and stardust, revealing 10 handcrafted surprise keepsakes!
+            Explore personalized gift items and custom keepsakes crafted for birthdays, anniversaries, and special celebrations.
           </p>
         </div>
 
@@ -775,7 +669,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                 }}
               />
 
-              {/* Gold Foil Embossed Lumina Crest Emblem */}
+              {/* Gold Foil Embossed HSCraft Crest Emblem */}
               <div
                 style={{
                   position: 'relative',
@@ -793,7 +687,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                   backdropFilter: 'blur(4px)',
                 }}
               >
-                LUMINA 3D CHEST
+                HSCRAFT GIFTS
               </div>
 
               {/* Floating Tap Hint when Closed */}
@@ -818,7 +712,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                   }}
                 >
                   <Sparkles style={{ width: 11, height: 11 }} />
-                  <span>Tap Chest or Scroll to Blast</span>
+                  <span>Tap or Scroll to Open Gift Collection</span>
                 </div>
               )}
             </div>
@@ -901,26 +795,26 @@ export const TumblingGiftBagSection: React.FC = () => {
           {/* Navigation Arrows on Left and Right of Stage */}
           <button
             onClick={() => {
-              if (activeIdx <= 0) return;
+              if (safeActiveIdx <= 0) return;
               sounds.playPop(480);
               setActiveIdx((prev) => Math.max(0, prev - 1));
             }}
-            disabled={activeIdx === 0}
+            disabled={safeActiveIdx === 0}
             style={{
               position: 'absolute',
-              left: 20,
-              zIndex: 35,
-              width: 44,
-              height: 44,
+              left: isMobileView ? 6 : 20,
+              zIndex: 45,
+              width: isMobileView ? 38 : 44,
+              height: isMobileView ? 38 : 44,
               borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.95)',
-              border: '1.5px solid rgba(180, 140, 54, 0.3)',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
+              background: 'rgba(255, 255, 255, 0.96)',
+              border: '1.5px solid rgba(180, 140, 54, 0.35)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: activeIdx === 0 ? 'not-allowed' : 'pointer',
-              opacity: activeIdx === 0 ? 0.35 : 1,
+              cursor: safeActiveIdx === 0 ? 'not-allowed' : 'pointer',
+              opacity: safeActiveIdx === 0 ? 0.35 : 1,
               color: '#78350f',
               backdropFilter: 'blur(8px)',
               pointerEvents: 'auto',
@@ -928,35 +822,35 @@ export const TumblingGiftBagSection: React.FC = () => {
             }}
             title="Previous Keepsake"
           >
-            <ChevronLeft style={{ width: 22, height: 22 }} />
+            <ChevronLeft style={{ width: isMobileView ? 18 : 22, height: isMobileView ? 18 : 22 }} />
           </button>
 
           <button
             onClick={() => {
-              if (activeIdx >= BAG_SURPRISE_PRODUCTS.length - 1) return;
+              if (safeActiveIdx >= bagProducts.length - 1) return;
               sounds.playPop(480);
               setActiveIdx((prev) => {
-                const next = Math.min(BAG_SURPRISE_PRODUCTS.length - 1, prev + 1);
+                const next = Math.min(bagProducts.length - 1, prev + 1);
                 maxIdxRef.current = Math.max(maxIdxRef.current, next);
                 return next;
               });
             }}
-            disabled={activeIdx === BAG_SURPRISE_PRODUCTS.length - 1}
+            disabled={safeActiveIdx >= bagProducts.length - 1}
             style={{
               position: 'absolute',
-              right: 20,
-              zIndex: 35,
-              width: 44,
-              height: 44,
+              right: isMobileView ? 6 : 20,
+              zIndex: 45,
+              width: isMobileView ? 38 : 44,
+              height: isMobileView ? 38 : 44,
               borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.95)',
-              border: '1.5px solid rgba(180, 140, 54, 0.3)',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.1)',
+              background: 'rgba(255, 255, 255, 0.96)',
+              border: '1.5px solid rgba(180, 140, 54, 0.35)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              cursor: activeIdx === BAG_SURPRISE_PRODUCTS.length - 1 ? 'not-allowed' : 'pointer',
-              opacity: activeIdx === BAG_SURPRISE_PRODUCTS.length - 1 ? 0.35 : 1,
+              cursor: safeActiveIdx >= bagProducts.length - 1 ? 'not-allowed' : 'pointer',
+              opacity: safeActiveIdx >= bagProducts.length - 1 ? 0.35 : 1,
               color: '#78350f',
               backdropFilter: 'blur(8px)',
               pointerEvents: 'auto',
@@ -964,11 +858,29 @@ export const TumblingGiftBagSection: React.FC = () => {
             }}
             title="Next Keepsake"
           >
-            <ChevronRight style={{ width: 22, height: 22 }} />
+            <ChevronRight style={{ width: isMobileView ? 18 : 22, height: isMobileView ? 18 : 22 }} />
           </button>
 
           {/* Surrounding Product Cards Flying Out of the Shattered Box */}
           <div
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const startX = touchStartXRef.current;
+              const endX = e.changedTouches[0]?.clientX ?? null;
+              touchStartXRef.current = null;
+              if (startX === null || endX === null) return;
+              const delta = endX - startX;
+              if (Math.abs(delta) < 36) return;
+              if (delta < 0 && safeActiveIdx < bagProducts.length - 1) {
+                sounds.playPop(500);
+                setActiveIdx((prev) => Math.min(bagProducts.length - 1, prev + 1));
+              } else if (delta > 0 && safeActiveIdx > 0) {
+                sounds.playPop(460);
+                setActiveIdx((prev) => Math.max(0, prev - 1));
+              }
+            }}
             style={{
               position: 'relative',
               width: '100%',
@@ -978,19 +890,34 @@ export const TumblingGiftBagSection: React.FC = () => {
               justifyContent: 'center',
             }}
           >
-            {BAG_SURPRISE_PRODUCTS.map((prod, idx) => {
-              // Clamp camera center so the final product remains at the right edge
-              // and the right side is never left empty ("bhai ynha bhi product rahe")
-              const viewCenter = Math.min(activeIdx, BAG_SURPRISE_PRODUCTS.length - 2);
-              const diff = idx - viewCenter;
-              const isSelected = idx === activeIdx;
+            {bagProducts.length === 0 ? (
+              <div
+                style={{
+                  padding: '24px 32px',
+                  borderRadius: 20,
+                  background: 'rgba(255, 255, 255, 0.94)',
+                  border: '1px dashed rgba(180, 140, 54, 0.4)',
+                  color: '#78716c',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  pointerEvents: 'auto',
+                }}
+              >
+                Add products in Firestore to reveal them in this 3D Unboxing Chest.
+              </div>
+            ) : bagProducts.map((prod, idx) => {
+              const diff = idx - safeActiveIdx;
+              const isSelected = idx === safeActiveIdx;
+              const absDiff = Math.abs(diff);
 
-              // Staggered flight trajectory from blast epicenter outwards
-              const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-              const translateX = diff * (isMobile ? 210 : 280);
-              const translateY = isSelected ? 18 : Math.abs(diff) * 12 + 24;
-              const scale = isSelected ? 1.05 : Math.max(0.72, 1 - Math.abs(diff) * 0.12);
-              const opacity = Math.abs(diff) > 2 ? 0 : Math.max(0.4, 1 - Math.abs(diff) * 0.3);
+              // Even spacing (stepX > cardWidth) guarantees cards never overlap on mobile or desktop
+              const translateX = diff * carouselStepX;
+              const translateY = isMobileView ? (isSelected ? 0 : 8) : (isSelected ? 4 : absDiff * 8 + 10);
+              const scale = isSelected ? 1.03 : Math.max(0.84, 0.94 - absDiff * 0.05);
+              const maxVisibleDiff = isMobileView ? 1 : 2;
+              const opacity = absDiff > maxVisibleDiff ? 0 : isSelected ? 1 : Math.max(0.45, 0.88 - absDiff * 0.25);
+              const cardIsAdded = addedProductId === prod.id;
 
               return (
                 <motion.div
@@ -1008,69 +935,42 @@ export const TumblingGiftBagSection: React.FC = () => {
                   }}
                   transition={{
                     type: 'spring',
-                    stiffness: 140,
+                    stiffness: 150,
                     damping: 22,
                   }}
                   style={{
                     position: 'absolute',
-                    width: isMobile ? 240 : 260,
+                    width: carouselCardWidth,
                     borderRadius: 18,
                     background: '#ffffff',
                     border: isSelected
                       ? '2px solid #d4af37'
                       : '1px solid rgba(180, 140, 54, 0.25)',
                     boxShadow: isSelected
-                      ? '0 25px 60px rgba(180, 140, 54, 0.35), 0 8px 20px rgba(0,0,0,0.08)'
-                      : '0 12px 30px rgba(0,0,0,0.06)',
-                    padding: 12,
+                      ? '0 22px 50px rgba(180, 140, 54, 0.28), 0 8px 20px rgba(0,0,0,0.08)'
+                      : '0 10px 26px rgba(0,0,0,0.06)',
+                    padding: isMobileView ? 10 : 12,
                     cursor: 'pointer',
-                    zIndex: isSelected ? 30 : 20 - Math.abs(diff),
-                    pointerEvents: 'auto',
+                    zIndex: isSelected ? 30 : 20 - absDiff,
+                    pointerEvents: absDiff > maxVisibleDiff ? 'none' : 'auto',
                   }}
-                  whileHover={{
-                    scale: isSelected ? 1.08 : scale * 1.05,
+                  whileHover={isMobileView ? undefined : {
+                    scale: isSelected ? 1.05 : scale * 1.03,
                     y: translateY - 4,
                   }}
                 >
-                  {/* Floating Selection Star on Active Card */}
-                  {isSelected && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: -10,
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)',
-                        color: '#ffffff',
-                        fontSize: 10,
-                        fontWeight: 800,
-                        padding: '3px 12px',
-                        borderRadius: 9999,
-                        boxShadow: '0 4px 12px rgba(180, 83, 9, 0.3)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      <Sparkles style={{ width: 11, height: 11 }} />
-                      <span>Surprise #{idx + 1} of {BAG_SURPRISE_PRODUCTS.length}</span>
-                    </div>
-                  )}
-
                   {/* Product Image Link to PDP */}
                   <Link
                     href={`/product/${prod.id}`}
                     style={{
                       position: 'relative',
                       width: '100%',
-                      height: 125,
-                      borderRadius: 14,
-                      overflow: 'hidden',
-                      background: '#fcfbf7',
-                      border: '1px solid rgba(180, 140, 54, 0.15)',
+                      height: 175,
+                      background: '#ffffff',
                       marginBottom: 8,
-                      display: 'block',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       cursor: 'pointer',
                     }}
                     onClick={(e) => {
@@ -1085,7 +985,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                       style={{
                         width: '100%',
                         height: '100%',
-                        objectFit: 'cover',
+                        objectFit: 'contain',
                         display: 'block',
                       }}
                     />
@@ -1169,27 +1069,6 @@ export const TumblingGiftBagSection: React.FC = () => {
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Link
-                          href={`/product/${prod.id}`}
-                          className="btn-luxury-secondary"
-                          style={{
-                            padding: '6px 10px',
-                            fontSize: 11,
-                            textDecoration: 'none',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            sounds.playPop(500);
-                          }}
-                          title="View PDP Details"
-                        >
-                          <Eye style={{ width: 12, height: 12 }} />
-                          <span>Details</span>
-                        </Link>
-
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1202,7 +1081,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                           }}
                         >
                           <ShoppingBag style={{ width: 12, height: 12 }} />
-                          <span>Add</span>
+                          <span>{cardIsAdded ? 'Added ✓' : 'Add to Cart'}</span>
                         </button>
                       </div>
                     </div>
@@ -1215,31 +1094,32 @@ export const TumblingGiftBagSection: React.FC = () => {
       </div>
 
       {/* ========================================================
-          BOTTOM HUD: INTERACTIVE REVEAL CONTROLLER
+          BOTTOM HUD: PRE-BLAST LOCKED PROMPT ONLY
+          (Removed after blast since product cards already carry details & actions)
           ======================================================== */}
-      <div
-        className="tumbling-bottom-hud-card"
-        style={{
-          position: 'relative',
-          zIndex: 15,
-          width: '100%',
-          maxWidth: 1060,
-          padding: '12px 24px',
-          borderRadius: 22,
-          background: 'rgba(255, 255, 255, 0.95)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(180, 140, 54, 0.28)',
-          boxShadow: '0 12px 35px rgba(180, 140, 54, 0.12)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 20,
-          transition: 'all 0.3s ease',
-          flexShrink: 0,
-        }}
-      >
-        {!isExploded ? (
-          /* Locked State Preview Before Blast */
+      {!isExploded && (
+        <div
+          className="tumbling-bottom-hud-card"
+          style={{
+            position: 'relative',
+            zIndex: 15,
+            width: '100%',
+            maxWidth: 1060,
+            padding: '12px 24px',
+            borderRadius: 22,
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid rgba(180, 140, 54, 0.28)',
+            boxShadow: '0 12px 35px rgba(180, 140, 54, 0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 20,
+            transition: 'all 0.3s ease',
+            flexShrink: 0,
+          }}
+        >
+          {/* Locked State Preview Before Blast */}
           <div
             style={{
               display: 'flex',
@@ -1261,6 +1141,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#b45309',
+                  flexShrink: 0,
                 }}
               >
                 <Lock style={{ width: 18, height: 18 }} />
@@ -1270,7 +1151,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                   Imperial 3D Gift Chest Locked
                 </div>
                 <div style={{ fontSize: 11.5, color: '#78716c' }}>
-                  Scroll down slowly or tap chest to shatter the velvet box and reveal 10 surprise keepsakes.
+                  Scroll down slowly or tap chest to shatter the velvet box and reveal surprise keepsakes.
                 </div>
               </div>
             </div>
@@ -1290,161 +1171,15 @@ export const TumblingGiftBagSection: React.FC = () => {
                 fontWeight: 800,
                 cursor: 'pointer',
                 boxShadow: '0 4px 14px rgba(180, 83, 9, 0.25)',
+                flexShrink: 0,
               }}
             >
               <Sparkles style={{ width: 14, height: 14 }} />
               <span>Tap to Blast 💥</span>
             </button>
           </div>
-        ) : (
-          /* Unlocked Product HUD After Blast */
-          <>
-            {/* Left Details */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-                <span style={{ fontSize: 11, color: '#b45309', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
-                  {activeProduct.category}
-                </span>
-                <span style={{ fontSize: 11, color: '#a8a29e' }}>•</span>
-                <span style={{ fontSize: 11, color: '#57534e', fontWeight: 600 }}>{activeProduct.badge}</span>
-              </div>
-
-              <h3
-                style={{
-                  fontSize: '1.15rem',
-                  fontWeight: 700,
-                  color: '#1c1917',
-                  margin: 0,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  fontFamily: 'var(--font-heading, serif)',
-                }}
-              >
-                {activeProduct.title}
-              </h3>
-
-              <p
-                style={{
-                  fontSize: 12,
-                  color: '#78716c',
-                  margin: '2px 0 0',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {activeProduct.description}
-              </p>
-            </div>
-
-            {/* Quick Navigator & Actions */}
-            <div className="hud-cta-group" style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
-              {/* Indicator Pills - Desktop */}
-              <div className="gift-pills-desktop" style={{ gap: 4 }}>
-                {BAG_SURPRISE_PRODUCTS.map((p, idx) => (
-                  <button
-                    key={p.id}
-                    onClick={() => {
-                      sounds.playPop(480 + idx * 30);
-                      setActiveIdx(idx);
-                    }}
-                    style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: '50%',
-                      border: '1px solid',
-                      borderColor: idx === activeIdx ? '#b45309' : 'rgba(180, 140, 54, 0.25)',
-                      background: idx === activeIdx ? 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' : '#ffffff',
-                      color: idx === activeIdx ? '#ffffff' : '#57534e',
-                      fontSize: 10,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {idx + 1}
-                  </button>
-                ))}
-              </div>
-
-              {/* Mobile Arrow Switcher */}
-              <div className="gift-arrows-mobile items-center gap-1.5">
-                <button
-                  onClick={() => {
-                    sounds.playPop(460);
-                    setActiveIdx((prev) => (prev > 0 ? prev - 1 : BAG_SURPRISE_PRODUCTS.length - 1));
-                  }}
-                  className="hud-nav-arrow-btn"
-                  title="Previous Surprise"
-                >
-                  <ChevronLeft style={{ width: 14, height: 14, color: '#b45309' }} />
-                </button>
-                <span style={{ fontSize: 11, fontWeight: 800, color: '#b45309', minWidth: 38, textAlign: 'center' }}>
-                  {activeIdx + 1} / {BAG_SURPRISE_PRODUCTS.length}
-                </span>
-                <button
-                  onClick={() => {
-                    sounds.playPop(520);
-                    setActiveIdx((prev) => (prev < BAG_SURPRISE_PRODUCTS.length - 1 ? prev + 1 : 0));
-                  }}
-                  className="hud-nav-arrow-btn"
-                  title="Next Surprise"
-                >
-                  <ChevronRight style={{ width: 14, height: 14, color: '#b45309' }} />
-                </button>
-              </div>
-
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 11, color: '#78716c' }}>Surprise Price</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <span style={{ fontSize: '1.4rem', fontWeight: 800, color: '#b45309' }}>
-                    ₹{activeProduct.price}
-                  </span>
-                  <span style={{ fontSize: '0.85rem', color: '#a8a29e', textDecoration: 'line-through' }}>
-                    ₹{activeProduct.originalPrice}
-                  </span>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Link
-                  href={`/product/${activeProduct.id}`}
-                  className="btn-luxury-secondary"
-                  style={{
-                    padding: '9px 15px',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    background: '#ffffff',
-                  }}
-                  onClick={() => sounds.playPop(520)}
-                  title="View Full PDP Page"
-                >
-                  <Eye style={{ width: 14, height: 14 }} />
-                  <span>View PDP</span>
-                  <ArrowRight style={{ width: 13, height: 13 }} />
-                </Link>
-
-                <button
-                  onClick={() => handleAddToCart(activeProduct)}
-                  className="btn-luxury-primary"
-                  style={{
-                    padding: '10px 20px',
-                    fontSize: 13,
-                    boxShadow: '0 6px 20px rgba(180, 140, 54, 0.3)',
-                  }}
-                >
-                  <ShoppingBag style={{ width: 14, height: 14 }} />
-                  <span>{isAdded ? 'Added ✓' : 'Add to Bag'}</span>
-                </button>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   </div>
   );

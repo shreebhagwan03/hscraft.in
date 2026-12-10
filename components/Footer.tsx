@@ -13,7 +13,7 @@ export const Footer: React.FC = () => {
         <div className="footer-feature-item">
           <Truck className="w-5 h-5 text-amber-500" />
           <div>
-            <h5>Insured Pan-India Air Delivery</h5>
+            <h5>Insured Pan-India Delivery</h5>
             <p>Direct to your doorstep with 5-layer shockproof packing.</p>
           </div>
         </div>
@@ -38,7 +38,21 @@ export const Footer: React.FC = () => {
       {/* Main Footer Content Columns */}
       <div className="footer-inner">
         <div className="footer-brand-col">
-          <div className="footer-logo-title">LUMINA ATELIER 3D</div>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <img
+              src="/logo.png?v=2"
+              alt="HSCraft"
+              style={{
+                height: 82,
+                width: 'auto',
+                display: 'block',
+                objectFit: 'contain',
+                background: 'transparent',
+                filter: 'drop-shadow(0 2px 8px rgba(138, 92, 24, 0.15))',
+                flexShrink: 0,
+              }}
+            />
+          </div>
           <p className="footer-blurb">
             Elevating living memories, surprise unboxing moments, and designer collectible art with photorealistic real-time 3D WebGL technology.
           </p>
@@ -83,13 +97,12 @@ export const Footer: React.FC = () => {
           <Link href="/about" onClick={() => sounds.playPop(480)}>Our Atelier Craftsmanship</Link>
           <Link href="/contact" onClick={() => sounds.playPop(480)}>Direct WhatsApp Support</Link>
           <Link href="/contact" onClick={() => sounds.playPop(480)}>Corporate & Bulk Inquiries</Link>
-          <Link href="/admin" onClick={() => sounds.playPop(500)}>Atelier Admin Panel</Link>
         </div>
       </div>
 
       <div className="footer-bottom-bar">
         <p className="footer-copyright">
-          © 2026 LUMINA 3D Atelier. Converted to Next.js 14 App Router. Ultra-fast 120 FPS WebGL.
+          © 2026 HSCraft 3D Atelier. Converted to Next.js 14 App Router. Ultra-fast 120 FPS WebGL.
         </p>
         <div className="footer-badges-secure">
           <span>256-Bit SSL Encrypted Checkout</span>

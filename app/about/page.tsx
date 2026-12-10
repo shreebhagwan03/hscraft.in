@@ -38,7 +38,7 @@ export default function AboutPage() {
             <span className="story-sub-title">The Philosophy</span>
             <h2>Crafting Emotions in Three Dimensions</h2>
             <p>
-              Traditional picture frames have remained unchanged for over a century — flat, static, and enclosed behind fragile green-tinted window glass. At <strong>LUMINA 3D</strong>, we asked: what if a photo frame felt alive? What if you could inspect every beveled angle in true 3D space before it is ever crafted?
+              Traditional picture frames have remained unchanged for over a century — flat, static, and enclosed behind fragile green-tinted window glass. At <strong>HSCraft 3D</strong>, we asked: what if a photo frame felt alive? What if you could inspect every beveled angle in true 3D space before it is ever crafted?
             </p>
             <p>
               By combining high-performance WebGL graphics with master artisan joinery, we created India's first spatial memory atelier. Our frames utilize precision-engineered optical acrylic and floating standoffs that cast gentle drop shadows, making every memory float weightlessly.
@@ -118,7 +118,7 @@ export default function AboutPage() {
             <div className="pillar-icon">
               <ShieldCheck className="w-6 h-6 text-amber-600" />
             </div>
-            <h3>3. Shockproof Air Courier</h3>
+            <h3>3. Shockproof Courier Delivery</h3>
             <p>
               Each piece is nestled in custom laser-cut EVA foam, vacuum sealed, and shipped with pan-India insurance coverage.
             </p>
