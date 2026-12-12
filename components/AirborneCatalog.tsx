@@ -10,6 +10,7 @@ import { useCatalog } from '@/context/CatalogContext';
 import { Product, mixProductsAcrossCategories } from '@/lib/products-data';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from './ClockPhotoDialPreview';
+import { ProductCustomPreview } from './ProductCustomPreview';
 import { Quick3DProduct } from './Quick3DModal';
 import {
   Sparkles,
@@ -39,7 +40,7 @@ const FloatingTiltCard: React.FC<{
   onOpenInspect?: (p: Quick3DProduct) => void;
 }> = ({ product, posInRow, colsInRow, onOpenInspect }) => {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWishlisted, customPhoto, photoZoom, photoPan } = useCart();
+  const { addToCart, toggleWishlist, isWishlisted, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   const cardRef = useRef<HTMLDivElement>(null);
   const canCustomPhoto = isPhotoCustomizableProduct(product.category, product.title);
   const isClock = isClockItem(product.category, product.title);
@@ -55,10 +56,7 @@ const FloatingTiltCard: React.FC<{
   const centerIdx = (colsInRow - 1) / 2;
   const distFromCenter = posInRow - centerIdx;
   const isCenter = Math.abs(distFromCenter) < 0.01;
-  const stepPx = colsInRow >= 5 ? 165 : colsInRow >= 3 ? 140 : 100;
-  const initialX = isCenter ? 0 : -distFromCenter * stepPx;
-  const initialScale = isCenter ? 0.38 : 0.78;
-  const entryDelay = isCenter ? 0 : Math.abs(distFromCenter) * 0.07;
+  const entryDelay = (posInRow % Math.max(colsInRow, 1)) * 0.055;
 
   const discount =
     product.originalPrice > product.price
@@ -105,26 +103,23 @@ const FloatingTiltCard: React.FC<{
 
   return (
     <motion.div
-      variants={{
-        hidden: {
-          opacity: 0,
-          x: initialX,
-          scale: initialScale,
-          y: isCenter ? 10 : 0,
-        },
-        visible: {
-          opacity: 1,
-          x: 0,
-          scale: 1,
-          y: 0,
-          transition: {
-            type: 'spring',
-            stiffness: 135,
-            damping: 18,
-            mass: 0.85,
-            delay: entryDelay,
-          },
-        },
+      initial={{
+        opacity: 0,
+        y: 28,
+        scale: 0.92,
+      }}
+      whileInView={{
+        opacity: 1,
+        y: 0,
+        scale: 1,
+      }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{
+        type: 'spring',
+        stiffness: 155,
+        damping: 20,
+        mass: 0.8,
+        delay: entryDelay,
       }}
       style={{
         position: 'relative',
@@ -153,31 +148,14 @@ const FloatingTiltCard: React.FC<{
 
       {/* Floating Top Media View */}
       <div className={`airborne-media-wrap ${isClock ? 'is-clock-wrap' : ''}`}>
-        {customPhoto && isClock ? (
-          <ClockPhotoDialPreview
-            titleOrId={`${product.id} ${product.title}`}
-            photoSrc={customPhoto}
-            zoom={photoZoom}
-            pan={photoPan}
-            compact
-          />
-        ) : (
-          <img
-            src={customPhoto && canCustomPhoto ? customPhoto : product.image}
-            alt={product.title}
-            className={`airborne-media-img ${isClock ? 'is-clock-img' : ''}`}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            style={
-              customPhoto && canCustomPhoto
-                ? {
-                    transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})`,
-                    transition: 'transform 0.15s ease-out',
-                  }
-                : undefined
-            }
-          />
-        )}
+        <ProductCustomPreview
+          product={product}
+          customPhoto={customPhoto}
+          customPhotos={customPhotos}
+          photoZoom={photoZoom}
+          photoPan={photoPan}
+          imgClassName={`airborne-media-img ${isClock ? 'is-clock-img' : ''}`}
+        />
 
           {/* Floating Badge (e.g. Bestseller / Flagship) */}
           {product.badge && (
@@ -304,7 +282,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
   onOpenInspect,
   onCustomizeFrame,
 }) => {
-  const { customPhoto, photoZoom, uploadGlobalPhotoFile, setGlobalCustomPhoto, setPhotoZoom, resetPhotoTransform } = useCart();
+  const { customPhoto, photoZoom, uploadGlobalPhotoFile, uploadGlobalPhotoFiles, setGlobalCustomPhoto, setPhotoZoom, resetPhotoTransform } = useCart();
   const { products: activeProducts, categories: firestoreCategories } = useCatalog();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [colsPerRow, setColsPerRow] = useState<number>(5);
@@ -418,11 +396,16 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
             <input
               type="file"
               accept="image/*"
+              multiple
               style={{ display: 'none' }}
               onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file) {
-                  await uploadGlobalPhotoFile(file);
+                const files = Array.from(e.target.files || []);
+                if (files.length > 1) {
+                  await uploadGlobalPhotoFiles(files);
+                  sounds.playPop(560);
+                  e.target.value = '';
+                } else if (files[0]) {
+                  await uploadGlobalPhotoFile(files[0]);
                   sounds.playPop(560);
                   e.target.value = '';
                 }
@@ -473,14 +456,11 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
 
         {/* 3D Floating Rows — Each Row Animates Independently When Scrolled Into View */}
         {productRows.length > 0 ? (
-          <div key={selectedCategory} className="airborne-rows-stack">
+          <div key={`${selectedCategory}-${colsPerRow}`} className="airborne-rows-stack">
             {productRows.map((rowItems, rowIdx) => (
-              <motion.div
+              <div
                 key={`${selectedCategory}-row-${rowIdx}-${colsPerRow}`}
                 className="airborne-grid"
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true, amount: 0.22 }}
               >
                 {rowItems.map((prod, posInRow) => (
                   <FloatingTiltCard
@@ -491,7 +471,7 @@ export const AirborneCatalog: React.FC<AirborneCatalogProps> = ({
                     onOpenInspect={onOpenInspect}
                   />
                 ))}
-              </motion.div>
+              </div>
             ))}
           </div>
         ) : (

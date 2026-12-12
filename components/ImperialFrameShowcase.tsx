@@ -531,11 +531,11 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
             }
             const isSelected = diff === 0;
 
-            const translateX = diff * (isCompactStage ? 185 : 280);
+            const translateX = diff * (isCompactStage ? 156 : 280);
             const translateZ = isSelected ? 80 : -Math.abs(diff) * 150;
             const rotateY = diff * (isCompactStage ? -8 : -14);
-            const scale = isSelected ? 1.04 : Math.max(0.72, 1 - Math.abs(diff) * 0.14);
-            const opacity = isCompactStage && Math.abs(diff) > 1 ? 0 : Math.abs(diff) > 2 ? 0 : Math.max(0.42, 1 - Math.abs(diff) * 0.28);
+            const scale = isSelected ? (isCompactStage ? 1.0 : 1.04) : Math.max(0.72, 1 - Math.abs(diff) * 0.16);
+            const opacity = isCompactStage && Math.abs(diff) > 1 ? 0 : Math.abs(diff) > 2 ? 0 : isSelected ? 1 : Math.max(0.55, 1 - Math.abs(diff) * 0.24);
 
             return (
               <motion.div
@@ -1027,6 +1027,13 @@ export const ImperialFrameShowcase: React.FC = () => {
     setTimeout(() => setIsAddedToCart(false), 2400);
   };
 
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [liveFrames.length]);
+
   // ========================================================
   // GSAP SCROLLTRIGGER ORCHESTRATION
   // ========================================================
@@ -1034,8 +1041,8 @@ export const ImperialFrameShowcase: React.FC = () => {
     const ctx = gsap.context(() => {
       if (!isDualMode) {
         // ========================================================
-        // MODE 1: UNIFIED SHOWCASE ("PEHLE WALA") ON FIRST SCROLL
-        // Hanging frame zooms to full screen, chains pull up, products appear!
+        // MODE 1: UNIFIED SHOWCASE
+        // Hanging frame zooms to full viewport, chains retract, products scrub smoothly both ways
         // ========================================================
         const container = unifiedContainerRef.current;
         if (!container) return;
@@ -1044,14 +1051,21 @@ export const ImperialFrameShowcase: React.FC = () => {
           trigger: container,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.6,
+          scrub: true,
+          invalidateOnRefresh: true,
+          onLeaveBack: () => {
+            if (activeFrameIndexRef.current !== 0) {
+              activeFrameIndexRef.current = 0;
+              setActiveFrameIndex(0);
+            }
+          },
           onUpdate: (self) => {
             const p = self.progress;
 
-            // Phase 1: Hanging Frame Expands to Full Screen (p: 0 to 0.38)
-            if (p < 0.38) {
-              const t = p / 0.38;
-              const smoothT = Math.pow(t, 1.3);
+            // Phase 1: Hanging Frame Expands to Full Stage (p: 0 to 0.28)
+            if (p < 0.28) {
+              const t = Math.max(0, p / 0.28);
+              const smoothT = Math.pow(t, 1.25);
 
               // Chains retract and fade
               if (chainsWrapperRef.current) {
@@ -1079,11 +1093,13 @@ export const ImperialFrameShowcase: React.FC = () => {
                   pointerEvents: mobileOpacity > 0.1 ? 'auto' : 'none',
                 });
               }
-              // Master frame expands to 100vw x 100vh
+              // Master frame expands to full container width & visible viewport height
               if (masterFrameRef.current) {
                 const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
                 const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
-                const targetH = winW <= 1024 ? Math.max(460, winH - 64) : winH;
+                const parentW = masterFrameRef.current.parentElement?.clientWidth || winW;
+                const parentH = masterFrameRef.current.parentElement?.clientHeight || winH;
+                const targetH = winW < 768 ? parentH : winW <= 1024 ? Math.max(460, winH - 64) : winH;
                 const startW = winW < 768 ? Math.min(365, winW * 0.94) : Math.min(1100, winW * 0.92);
                 const startH =
                   winW < 768
@@ -1091,7 +1107,7 @@ export const ImperialFrameShowcase: React.FC = () => {
                       ? Math.min(226, winH * 0.33)
                       : Math.min(252, winH * 0.35)
                     : Math.min(480, winH * 0.66);
-                const curW = startW + (winW - startW) * smoothT;
+                const curW = startW + (parentW - startW) * smoothT;
                 const curH = startH + (targetH - startH) * smoothT;
                 const curRadius = 20 * (1 - smoothT);
                 const curMarginTop = (winW < 768 ? 10 : 36) * (1 - smoothT);
@@ -1112,8 +1128,12 @@ export const ImperialFrameShowcase: React.FC = () => {
                   pointerEvents: galleryOpacity > 0.5 ? 'auto' : 'none',
                 });
               }
+              if (activeFrameIndexRef.current !== 0) {
+                activeFrameIndexRef.current = 0;
+                setActiveFrameIndex(0);
+              }
             } else {
-              // p >= 0.38: Frame is fully expanded at screen borders ("charo taraf ho gayi")!
+              // p >= 0.28: Frame is fully expanded
               hasZoomedRef.current = true;
               if (chainsWrapperRef.current) gsap.set(chainsWrapperRef.current, { opacity: 0 });
               if (heroContentRef.current) gsap.set(heroContentRef.current, { opacity: 0 });
@@ -1123,8 +1143,8 @@ export const ImperialFrameShowcase: React.FC = () => {
               if (masterFrameRef.current) {
                 const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
                 gsap.set(masterFrameRef.current, {
-                  width: '100vw',
-                  height: winW <= 1024 ? 'calc(100vh - 64px)' : '100vh',
+                  width: '100%',
+                  height: winW < 768 ? '100%' : winW <= 1024 ? 'calc(100vh - 64px)' : '100vh',
                   marginTop: '0px',
                   borderRadius: '0px',
                   opacity: 1,
@@ -1134,24 +1154,22 @@ export const ImperialFrameShowcase: React.FC = () => {
                 gsap.set(galleryStageRef.current, { opacity: 1, pointerEvents: 'auto' });
               }
 
-              // Map remaining scroll (0.38 to 1.0) to live frames
+              // Dedicated dwell windows for first (0.28..0.36) and last (0.86..1.0) products
               const count = framesCountRef.current;
               if (count > 0) {
-                const galleryProgress = Math.max(0, Math.min(1, (p - 0.38) / 0.62));
-                const idx = Math.min(Math.floor(galleryProgress * count), count - 1);
+                let idx = 0;
+                if (count === 1 || p <= 0.36) {
+                  idx = 0;
+                } else if (p >= 0.86) {
+                  idx = count - 1;
+                } else {
+                  const midProgress = (p - 0.36) / 0.50;
+                  idx = Math.min(Math.max(1, Math.floor(1 + midProgress * Math.max(1, count - 2))), count - 1);
+                }
                 if (idx !== activeFrameIndexRef.current && idx >= 0) {
                   activeFrameIndexRef.current = idx;
                   setActiveFrameIndex(idx);
                 }
-              }
-            }
-
-            // Once user has zoomed into full-screen and then reverse scrolls back towards top:
-            // Switch to Dual Section mode so reverse scroll reveals two distinct separate sections!
-            if (hasZoomedRef.current && self.direction === -1 && p < 0.35) {
-              if (!isDualModeRef.current) {
-                isDualModeRef.current = true;
-                setIsDualMode(true);
               }
             }
           },
@@ -1410,15 +1428,15 @@ export const ImperialFrameShowcase: React.FC = () => {
           <div
             style={{
               position: 'sticky',
-              top: 0,
+              top: isMobileViewport ? 62 : 0,
               width: '100%',
-              height: '100vh',
+              height: isMobileViewport ? 'calc(100dvh - 130px)' : '100vh',
               overflow: 'hidden',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'flex-start',
-              paddingTop: '16px',
+              paddingTop: isMobileViewport ? '8px' : '16px',
               boxSizing: 'border-box',
             }}
           >

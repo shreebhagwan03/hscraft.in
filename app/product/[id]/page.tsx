@@ -13,10 +13,12 @@ import {
   compressImageToDataUrl,
   detectPhotoGridCount,
   detectClockShape,
+  getProductCollageLayout,
   renderFramedPhotoProof,
   PhotoProofSlot,
 } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from '@/components/ClockPhotoDialPreview';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import {
   FrameCustomStudioPanel,
   CustomTextLayer,
@@ -64,10 +66,12 @@ export default function ProductDetailPage() {
     openCart,
     coins,
     customPhoto,
+    customPhotos,
     photoZoom,
     photoPan,
     uploadGlobalPhotoFile,
     setGlobalCustomPhoto,
+    setGlobalCustomPhotos,
     setPhotoZoom,
     setPhotoPan,
     resetPhotoTransform,
@@ -75,6 +79,7 @@ export default function ProductDetailPage() {
 
   const {
     products: firestoreProducts,
+    settings: storeSettings,
     isCatalogLoaded,
     getProductById: getLiveProductById,
   } = useCatalog();
@@ -95,16 +100,17 @@ export default function ProductDetailPage() {
   const canUploadPhoto = product ? isPhotoCustomizableProduct(product.category, product.title) : false;
   const requiredGridCount = product ? detectPhotoGridCount(product.title, product.category) : 1;
   const isMultiGridProduct = canUploadPhoto && requiredGridCount >= 2;
+  const collageOrientationClass =
+    isMultiGridProduct && product
+      ? `is-collage-${getProductCollageLayout(product.title, requiredGridCount).orientation}`
+      : '';
 
   // Types
-  type FrameFinish = 'gold' | 'oak' | 'obsidian' | 'rosegold';
   type MatStyle = 'classic' | 'slim' | 'none';
-  type FrameSize = 'petite' | 'classic' | 'imperial';
 
   interface UnitCustomConfig {
-    frameFinish: FrameFinish;
     matStyle: MatStyle;
-    frameSize: FrameSize;
+    frameSize: string;
     customText: string;
     textPos: { x: number; y: number };
     textSize: number;
@@ -117,10 +123,24 @@ export default function ProductDetailPage() {
     textLayers: CustomTextLayer[];
   }
 
+  const availableSizes = React.useMemo(() => {
+    if (product?.sizes && product.sizes.length > 0) return product.sizes;
+    if (storeSettings?.frameSizes && storeSettings.frameSizes.length > 0) {
+      return storeSettings.frameSizes;
+    }
+    return [
+      { id: 'petite', label: 'Petite Desk', dimensions: '8" × 10" (20 × 25 cm)', extraPrice: 0 },
+      { id: 'classic', label: 'Studio Classic', dimensions: '12" × 16" (30 × 40 cm)', extraPrice: 600 },
+      { id: 'imperial', label: 'Imperial Estate', dimensions: '18" × 24" (45 × 60 cm)', extraPrice: 1400 },
+    ];
+  }, [product?.sizes, storeSettings?.frameSizes]);
+
+  const showSizeSelector = isFrameProduct || Boolean(product?.sizes && product.sizes.length > 0);
+  const defaultSizeId = (availableSizes.find((s) => s.id === 'classic') || availableSizes[0])?.id || 'classic';
+
   const createDefaultUnitConfig = (): UnitCustomConfig => ({
-    frameFinish: 'gold',
     matStyle: 'none',
-    frameSize: 'classic',
+    frameSize: defaultSizeId,
     customText: isFrameProduct ? 'Deepak & Priya • HSCraft 2026' : '',
     textPos: { x: 50, y: 82 },
     textSize: 14,
@@ -196,14 +216,11 @@ export default function ProductDetailPage() {
     });
   };
 
-  const frameFinish = activeUnit.frameFinish;
-  const setFrameFinish = (v: FrameFinish) => updateActiveUnit({ frameFinish: v });
-
   const matStyle = activeUnit.matStyle;
   const setMatStyle = (v: MatStyle) => updateActiveUnit({ matStyle: v });
 
   const frameSize = activeUnit.frameSize;
-  const setFrameSize = (v: FrameSize) => updateActiveUnit({ frameSize: v });
+  const setFrameSize = (v: string) => updateActiveUnit({ frameSize: v });
 
   // Photo Frame Full Customize Studio State (Scoped to Active Unit)
   const [framePanelTab, setFramePanelTab] = useState<'fit' | 'studio'>('fit');
@@ -278,14 +295,25 @@ export default function ProductDetailPage() {
 
   const wishlisted = product ? isWishlisted(product.id) : false;
 
-  // Size Options & Prices (ONLY used for Photo Frame products)
-  const sizeOptions: Record<FrameSize, { label: string; dimensions: string; extraPrice: number }> = {
-    petite: { label: 'Petite Desk', dimensions: '8" × 10" (20 × 25 cm)', extraPrice: 0 },
-    classic: { label: 'Studio Classic', dimensions: '12" × 16" (30 × 40 cm)', extraPrice: 600 },
-    imperial: { label: 'Imperial Estate', dimensions: '18" × 24" (45 × 60 cm)', extraPrice: 1400 },
-  };
+  // Dynamic Size Resolution (per-product or Admin Store Settings)
+  const resolveSizeOption = (sizeId?: string) =>
+    availableSizes.find((s) => s.id === sizeId) ||
+    availableSizes.find((s) => s.id === 'classic') ||
+    availableSizes[0];
 
-  const extraSizePrice = isFrameProduct ? sizeOptions[frameSize].extraPrice : 0;
+  const activeSizeObj = resolveSizeOption(frameSize);
+  const resolvedFrameSizeId = activeSizeObj?.id || frameSize;
+
+  const resolveVisualFrameSizeClass = (sizeId: string) => {
+    if (sizeId === 'petite' || sizeId === 'classic' || sizeId === 'imperial') return sizeId;
+    const idx = availableSizes.findIndex((s) => s.id === sizeId);
+    if (idx <= 0) return 'petite';
+    if (idx === 1) return 'classic';
+    return 'imperial';
+  };
+  const visualFrameSizeClass = resolveVisualFrameSizeClass(resolvedFrameSizeId);
+
+  const extraSizePrice = showSizeSelector ? activeSizeObj?.extraPrice || 0 : 0;
   const currentPrice = (product?.price || 0) + extraSizePrice;
   const currentOriginalPrice = (product?.originalPrice || 0) + extraSizePrice;
   const discountPercent =
@@ -293,53 +321,18 @@ export default function ProductDetailPage() {
       ? Math.round(((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100)
       : 0;
 
-  // Total across all quantity units (each unit can have its own Frame Size)
+  // Total across all quantity units (each unit can have its own Dynamic Size)
   const totalMultiUnitPrice = unitConfigs
     .slice(0, quantity)
     .reduce(
       (sum, cfg) =>
-        sum + (product?.price || 0) + (isFrameProduct ? sizeOptions[cfg.frameSize].extraPrice : 0),
+        sum + (product?.price || 0) + (showSizeSelector ? resolveSizeOption(cfg.frameSize)?.extraPrice || 0 : 0),
       0
     );
 
-  // Frame styles
-  const frameStyles: Record<
-    FrameFinish,
-    { name: string; border: string; corner: string; label: string; thumbColor: string }
-  > = {
-    gold: {
-      name: '24K Royal Gold',
-      border:
-        'linear-gradient(135deg, #c59b27 0%, #fae29c 25%, #d4af37 50%, #996515 75%, #e6ca65 100%)',
-      corner: '#e0be67',
-      label: '24K Electroplated Gold Leaf with 45° Miters',
-      thumbColor: '#d4af37',
-    },
-    oak: {
-      name: 'Scandinavian Oak',
-      border:
-        'linear-gradient(135deg, #b08d57 0%, #ecd3a5 30%, #a27c44 65%, #c8a674 100%)',
-      corner: '#d2b48c',
-      label: 'FSC Solid Nordic White Oak Timber',
-      thumbColor: '#b08d57',
-    },
-    obsidian: {
-      name: 'Obsidian Noir',
-      border:
-        'linear-gradient(135deg, #1f1f23 0%, #3a3a42 40%, #151518 70%, #2e2e36 100%)',
-      corner: '#b48c36',
-      label: 'Piano Gloss Obsidian Black with 24K Gold Fillet',
-      thumbColor: '#222226',
-    },
-    rosegold: {
-      name: '18K Rose Gold',
-      border:
-        'linear-gradient(135deg, #b76e79 0%, #fbd5d5 35%, #b76e79 70%, #914e58 100%)',
-      corner: '#e8b4b8',
-      label: 'Warm Blush Champagne Rose Gold Finish',
-      thumbColor: '#b76e79',
-    },
-  };
+  // Clean royal gold frame border styling
+  const defaultFrameBorder =
+    'linear-gradient(135deg, #c59b27 0%, #fae29c 25%, #d4af37 50%, #996515 75%, #e6ca65 100%)';
 
   const matPaddings: Record<MatStyle, string> = {
     classic: '38px',
@@ -442,35 +435,52 @@ export default function ProductDetailPage() {
     }
 
     let focusIdx = 0;
-    setCollagePhotos((prev) => {
-      const next = [...prev];
-      if (startIdx !== null && startIdx >= 0) {
-        for (let i = 0; i < compressedList.length; i++) {
-          const targetIdx = startIdx + i;
-          if (targetIdx < maxAllowed) {
-            next[targetIdx] = compressedList[i];
-            focusIdx = startIdx;
-          }
-        }
-      } else {
-        for (const item of compressedList) {
-          const emptyIdx = next.findIndex((p) => !p || !p.src);
-          if (emptyIdx >= 0 && emptyIdx < maxAllowed) {
-            next[emptyIdx] = item;
-            focusIdx = emptyIdx;
-          } else if (next.length < maxAllowed) {
-            next.push(item);
-            focusIdx = next.length - 1;
-          }
+    const next = [...collagePhotos];
+    if (startIdx !== null && startIdx >= 0 && customPhotos.length > 0 && maxAllowed >= 2) {
+      for (let i = 0; i < maxAllowed; i++) {
+        if (!next[i]?.src) {
+          next[i] = {
+            id: `cphoto-seed-${i}-${Date.now()}`,
+            src: customPhotos[i % customPhotos.length],
+            zoom: 1,
+            pan: { x: 0, y: 0 },
+          };
         }
       }
-      return next.slice(0, maxAllowed);
-    });
+    }
+    if (startIdx !== null && startIdx >= 0) {
+      for (let i = 0; i < compressedList.length; i++) {
+        const targetIdx = startIdx + i;
+        if (targetIdx < maxAllowed) {
+          next[targetIdx] = compressedList[i];
+          focusIdx = startIdx;
+        }
+      }
+    } else {
+      for (const item of compressedList) {
+        const emptyIdx = next.findIndex((p) => !p || !p.src);
+        if (emptyIdx >= 0 && emptyIdx < maxAllowed) {
+          next[emptyIdx] = item;
+          focusIdx = emptyIdx;
+        } else if (next.length < maxAllowed) {
+          next.push(item);
+          focusIdx = next.length - 1;
+        }
+      }
+    }
+    const trimmedNext = next.slice(0, maxAllowed);
+    setCollagePhotos(trimmedNext);
 
     setSelectedGridSlotIdx(focusIdx);
     setPendingUploadSlotIdx(null);
-    if (compressedList.length > 0) {
-      setGlobalCustomPhoto(compressedList[0].src);
+    const uniquePool: string[] = [];
+    trimmedNext.forEach((item) => {
+      if (item?.src && !uniquePool.includes(item.src)) {
+        uniquePool.push(item.src);
+      }
+    });
+    if (uniquePool.length > 0) {
+      setGlobalCustomPhotos(uniquePool);
     }
     e.target.value = '';
   };
@@ -669,9 +679,20 @@ export default function ProductDetailPage() {
       const unitZoom = cfg.unitPhoto ? cfg.unitPhotoZoom : photoZoom;
       const unitPan = cfg.unitPhoto ? cfg.unitPhotoPan : photoPan;
       const filledCollage = cfg.collagePhotos.filter((cp) => Boolean(cp?.src));
+      const syncedPool = cfg.unitPhoto ? [cfg.unitPhoto] : customPhotos;
 
       const proofSlots: PhotoProofSlot[] =
-        filledCollage.length > 0
+        isMultiGridProduct && (filledCollage.length > 0 || syncedPool.length > 0)
+          ? Array.from({ length: requiredGridCount }, (_, sIdx) => {
+              const cp = cfg.collagePhotos[sIdx];
+              const fallbackSrc = syncedPool.length > 0 ? syncedPool[sIdx % syncedPool.length] : '';
+              return {
+                src: cp?.src || fallbackSrc,
+                zoom: cp?.zoom || 1,
+                pan: cp?.pan || { x: 0, y: 0 },
+              };
+            }).filter((s) => Boolean(s.src))
+          : filledCollage.length > 0
           ? filledCollage.map((cp) => ({
               src: cp.src,
               zoom: cp.zoom || 1,
@@ -686,6 +707,8 @@ export default function ProductDetailPage() {
       if (proofSlots.length > 0) {
         framedProof = await renderFramedPhotoProof({
           slots: proofSlots,
+          productTitle: product.title,
+          totalSlots: requiredGridCount > 1 ? requiredGridCount : proofSlots.length,
           isClock: isClockProduct,
           clockShape,
           collageLayout: cfg.collageLayout,
@@ -693,8 +716,9 @@ export default function ProductDetailPage() {
         });
       }
 
+      const chosenSize = resolveSizeOption(cfg.frameSize);
       const unitPrice =
-        product.price + (isFrameProduct ? sizeOptions[cfg.frameSize].extraPrice : 0);
+        product.price + (showSizeSelector ? chosenSize?.extraPrice || 0 : 0);
       const extraLayerSummary = cfg.textLayers.length
         ? ` • ${cfg.textLayers.map((l) => l.text).join(' | ')}`
         : '';
@@ -703,11 +727,12 @@ export default function ProductDetailPage() {
           ? ` • ${filledCollage.length}/${requiredGridCount > 1 ? requiredGridCount : filledCollage.length} Grid Photos Fitted`
           : '';
       const unitTag = quantity > 1 ? `[Item #${idx + 1}/${quantity}] ` : '';
+      const sizeText = chosenSize
+        ? `${chosenSize.label}${chosenSize.dimensions ? ` (${chosenSize.dimensions})` : ''}`
+        : 'Standard Size';
 
-      const variantLabel = isFrameProduct
-        ? `${unitTag}${sizeOptions[cfg.frameSize].label} (${sizeOptions[cfg.frameSize].dimensions}) • ${
-            frameStyles[cfg.frameFinish].name
-          }${collageSummary || (unitPhoto ? ' • Custom Photo Fitted' : '')}${
+      const variantLabel = showSizeSelector
+        ? `${unitTag}${sizeText}${collageSummary || (unitPhoto ? ' • Custom Photo Fitted' : '')}${
             cfg.customText.trim() ? ` • Inscription: "${cfg.customText}"` : ''
           }${extraLayerSummary}`
         : `${unitTag}Standard Edition${unitPhoto ? ' • Custom Photo Fitted' : ''}${
@@ -717,9 +742,9 @@ export default function ProductDetailPage() {
       addToCart({
         id:
           quantity > 1
-            ? `${product.id}-u${idx + 1}-${cfg.frameSize}-${cfg.frameFinish}-${batchStamp}`
-            : isFrameProduct
-            ? `${product.id}-${cfg.frameSize}-${cfg.frameFinish}${
+            ? `${product.id}-u${idx + 1}-${chosenSize?.id || cfg.frameSize}-${batchStamp}`
+            : showSizeSelector
+            ? `${product.id}-${chosenSize?.id || cfg.frameSize}${
                 filledCollage.length ? `-c${filledCollage.length}` : ''
               }`
             : product.id,
@@ -851,12 +876,12 @@ export default function ProductDetailPage() {
             {isFrameProduct ? (
               <div className="pdp-v2-room-canvas">
                 {/* Physical 3D Frame (ONLY for Photo Frame products) */}
-                <div className={`pdp-v2-physical-frame frame-size-${frameSize}`}>
+                <div className={`pdp-v2-physical-frame frame-size-${visualFrameSizeClass} ${collageOrientationClass}`}>
                   <div
                     className="frame-moulding-outer"
                     style={{
                       position: 'relative',
-                      background: frameStyles[frameFinish].border,
+                      background: defaultFrameBorder,
                       boxShadow:
                         '0 32px 64px -12px rgba(0, 0, 0, 0.65), 0 14px 28px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.55)',
                     }}
@@ -927,36 +952,124 @@ export default function ProductDetailPage() {
                           {isMultiGridProduct || collagePhotos.length >= 2 ? (
                             (() => {
                               const totalSlots = Math.max(requiredGridCount, collagePhotos.length);
-                              const cols =
-                                totalSlots <= 4 ? 2 : totalSlots <= 9 ? 3 : 4;
+                              const layoutSpec = getProductCollageLayout(product.title, totalSlots);
+                              const syncedPhotos = activeUnit.unitPhoto ? [activeUnit.unitPhoto] : customPhotos;
+                              const hasAnyPhoto =
+                                collagePhotos.some((cp) => Boolean(cp?.src)) ||
+                                (isMultiGridProduct && syncedPhotos.length > 0);
+
+                              if (!hasAnyPhoto) {
+                                return (
+                                  <div
+                                    style={{
+                                      position: 'relative',
+                                      width: '100%',
+                                      height: '100%',
+                                      background: '#ffffff',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <img
+                                      src={product.image}
+                                      alt={product.title}
+                                      className="frame-photo-print"
+                                      draggable={false}
+                                      referrerPolicy="no-referrer"
+                                      style={{
+                                        width: '100%',
+                                        height: '100%',
+                                        objectFit: 'cover',
+                                        display: 'block',
+                                        background: '#ffffff',
+                                        transform:
+                                          layoutSpec.orientation === 'landscape'
+                                            ? 'scale(1.34)'
+                                            : 'scale(1.36)',
+                                        transformOrigin: 'center center',
+                                      }}
+                                    />
+                                    {/* Clickable hotspot grid matching exact collage layout (no upload icons) */}
+                                    <div
+                                      style={{
+                                        position: 'absolute',
+                                        inset: '4%',
+                                        display: 'grid',
+                                        gridTemplateColumns: `repeat(${layoutSpec.cols}, minmax(0, 1fr))`,
+                                        gridTemplateRows: `repeat(${layoutSpec.rows}, minmax(0, 1fr))`,
+                                        gap: 4,
+                                        zIndex: 4,
+                                      }}
+                                    >
+                                      {layoutSpec.cells.map((cell, cIdx) => (
+                                        <button
+                                          key={`hotspot-slot-${cIdx}`}
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openGridSlotPicker(cIdx);
+                                          }}
+                                          title={`Click to upload photo #${cIdx + 1}`}
+                                          aria-label={`Upload photo ${cIdx + 1}`}
+                                          style={{
+                                            gridColumn: `${cell.colStart} / span ${cell.colSpan}`,
+                                            gridRow: `${cell.rowStart} / span ${cell.rowSpan}`,
+                                            background: 'transparent',
+                                            border: '1px solid transparent',
+                                            borderRadius: 4,
+                                            cursor: 'pointer',
+                                            padding: 0,
+                                            transition: 'background 0.18s ease, border-color 0.18s ease',
+                                          }}
+                                          onMouseEnter={(e) => {
+                                            e.currentTarget.style.background = 'rgba(254, 243, 199, 0.22)';
+                                            e.currentTarget.style.borderColor = 'rgba(212, 175, 55, 0.75)';
+                                          }}
+                                          onMouseLeave={(e) => {
+                                            e.currentTarget.style.background = 'transparent';
+                                            e.currentTarget.style.borderColor = 'transparent';
+                                          }}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                );
+                              }
+
                               return (
                                 <div
                                   style={{
                                     width: '100%',
                                     height: '100%',
                                     display: 'grid',
-                                    gridTemplateColumns: `repeat(${cols}, 1fr)`,
+                                    gridTemplateColumns: `repeat(${layoutSpec.cols}, minmax(0, 1fr))`,
+                                    gridTemplateRows: `repeat(${layoutSpec.rows}, minmax(0, 1fr))`,
                                     gap: `${collageGap}px`,
                                     padding: `${collageGap}px`,
                                     boxSizing: 'border-box',
                                     background: collageLayout === 'polaroid' ? '#fdfbf7' : '#ffffff',
                                   }}
                                 >
-                                  {Array.from({ length: totalSlots }).map((_, cIdx) => {
+                                  {layoutSpec.cells.map((cell, cIdx) => {
                                     const cPhoto = collagePhotos[cIdx];
-                                    const isMosaicSpan =
-                                      collageLayout === 'mosaic' &&
-                                      cIdx === 0 &&
-                                      totalSlots % 2 === 1;
+                                    const repeatedFallbackSrc =
+                                      !cPhoto?.src && isMultiGridProduct && syncedPhotos.length > 0
+                                        ? syncedPhotos[cIdx % syncedPhotos.length]
+                                        : '';
+                                    const slotSrc = cPhoto?.src || repeatedFallbackSrc;
                                     const isSlotSelected = selectedGridSlotIdx === cIdx;
                                     const slotPan = cPhoto?.pan || { x: 0, y: 0 };
+                                    const slotZoom = cPhoto?.zoom || 1;
 
                                     return (
                                       <div
-                                        key={cPhoto?.id || `empty-slot-${cIdx}`}
+                                        key={cPhoto?.id || `slot-${cIdx}-${slotSrc ? 'filled' : 'empty'}`}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          if (!cPhoto?.src) {
+                                          if (!slotSrc) {
+                                            openGridSlotPicker(cIdx);
+                                          } else if (!cPhoto?.src && isSlotSelected) {
                                             openGridSlotPicker(cIdx);
                                           } else {
                                             sounds.playPop(500);
@@ -1009,15 +1122,16 @@ export default function ProductDetailPage() {
                                         style={{
                                           position: 'relative',
                                           overflow: 'hidden',
-                                          gridColumn: isMosaicSpan ? 'span 2' : undefined,
+                                          gridColumn: `${cell.colStart} / span ${cell.colSpan}`,
+                                          gridRow: `${cell.rowStart} / span ${cell.rowSpan}`,
                                           borderRadius: collageLayout === 'polaroid' ? 6 : 4,
                                           padding: collageLayout === 'polaroid' ? '4px 4px 10px' : 0,
-                                          background: cPhoto?.src ? '#ffffff' : '#faf5ff',
-                                          border: cPhoto?.src
+                                          background: slotSrc ? '#ffffff' : '#faf8f5',
+                                          border: slotSrc
                                             ? isSlotSelected
-                                              ? '2px solid #7c3aed'
+                                              ? '2px solid #b45309'
                                               : '1px solid rgba(180,140,54,0.25)'
-                                            : '1.5px dashed #c4b5fd',
+                                            : '1px dashed rgba(180, 140, 54, 0.45)',
                                           cursor: cPhoto?.src ? (panningSlotIdx === cIdx ? 'grabbing' : 'grab') : 'pointer',
                                           touchAction: cPhoto?.src ? 'none' : 'auto',
                                           display: 'flex',
@@ -1029,10 +1143,10 @@ export default function ProductDetailPage() {
                                               : undefined,
                                         }}
                                       >
-                                        {cPhoto?.src ? (
+                                        {slotSrc ? (
                                           <>
                                             <img
-                                              src={cPhoto.src}
+                                              src={slotSrc}
                                               alt={`Grid Photo ${cIdx + 1}`}
                                               draggable={false}
                                               style={{
@@ -1040,7 +1154,7 @@ export default function ProductDetailPage() {
                                                 height: '100%',
                                                 objectFit: 'cover',
                                                 display: 'block',
-                                                transform: `translate(${slotPan.x}%, ${slotPan.y}%) scale(${cPhoto.zoom})`,
+                                                transform: `translate(${slotPan.x}%, ${slotPan.y}%) scale(${slotZoom})`,
                                                 transition: panningSlotIdx === cIdx ? 'none' : 'transform 0.14s ease-out',
                                               }}
                                             />
@@ -1054,15 +1168,15 @@ export default function ProductDetailPage() {
                                                 title="Change photo in this slot"
                                                 style={{
                                                   position: 'absolute',
-                                                  bottom: 3,
-                                                  right: 3,
+                                                  bottom: 4,
+                                                  right: 4,
                                                   border: 'none',
                                                   borderRadius: 999,
                                                   background: 'rgba(255,255,255,0.92)',
-                                                  color: '#5b21b6',
+                                                  color: '#78350f',
                                                   fontSize: 9,
                                                   fontWeight: 800,
-                                                  padding: '2px 6px',
+                                                  padding: '2px 7px',
                                                   cursor: 'pointer',
                                                   boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                                                 }}
@@ -1072,22 +1186,18 @@ export default function ProductDetailPage() {
                                             )}
                                           </>
                                         ) : (
-                                          <div
+                                          <span
                                             style={{
-                                              display: 'flex',
-                                              flexDirection: 'column',
-                                              alignItems: 'center',
-                                              gap: 2,
-                                              color: '#6d28d9',
-                                              fontSize: 10,
+                                              color: '#92400e',
+                                              fontSize: cell.isLarge ? 12 : 10,
                                               fontWeight: 700,
                                               textAlign: 'center',
                                               padding: 4,
+                                              lineHeight: 1.2,
                                             }}
                                           >
-                                            <Upload className="w-3.5 h-3.5" />
-                                            <span>+{cIdx + 1}</span>
-                                          </div>
+                                            {cell.isLarge ? 'Upload Your Photo' : `Photo ${cIdx + 1}`}
+                                          </span>
                                         )}
                                       </div>
                                     );
@@ -1099,9 +1209,10 @@ export default function ProductDetailPage() {
                             <>
                               <img
                                 src={collagePhotos[0]?.src || effectiveCustomPhoto || product.image}
-                                alt="Your Framed Artwork"
+                                alt={product.title}
                                 className="frame-photo-print"
                                 draggable={false}
+                                referrerPolicy="no-referrer"
                                 style={
                                   collagePhotos[0]
                                     ? {
@@ -1113,35 +1224,14 @@ export default function ProductDetailPage() {
                                         transform: `translate(${effectivePan.x}%, ${effectivePan.y}%) scale(${effectiveZoom})`,
                                         transition: isPanningPhoto ? 'none' : 'transform 0.14s ease-out',
                                       }
-                                    : undefined
+                                    : {
+                                        objectFit: 'cover',
+                                        background: '#ffffff',
+                                        transform: 'scale(1.18)',
+                                        transformOrigin: 'center center',
+                                      }
                                 }
                               />
-                              {canUploadPhoto && !effectiveCustomPhoto && (
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    bottom: 12,
-                                    left: '50%',
-                                    transform: 'translateX(-50%)',
-                                    background: 'rgba(255, 255, 255, 0.94)',
-                                    border: '1px solid #ddd6fe',
-                                    color: '#5b21b6',
-                                    fontSize: 11,
-                                    fontWeight: 800,
-                                    padding: '5px 12px',
-                                    borderRadius: 999,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 6,
-                                    boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
-                                    pointerEvents: 'none',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  <Upload className="w-3.5 h-3.5" />
-                                  <span>Click Frame to Upload Photo</span>
-                                </div>
-                              )}
                             </>
                           )}
                           <div className="frame-glass-glare" />
@@ -1310,43 +1400,6 @@ export default function ProductDetailPage() {
                   </div>
                 )}
 
-                {canUploadPhoto && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      singleUploadInputRef.current?.click();
-                    }}
-                    style={{
-                      position: 'absolute',
-                      bottom: 12,
-                      right: 12,
-                      zIndex: 12,
-                      border: '1px solid #ddd6fe',
-                      borderRadius: 999,
-                      background: 'rgba(255, 255, 255, 0.94)',
-                      color: '#5b21b6',
-                      fontSize: 11,
-                      fontWeight: 800,
-                      padding: '6px 12px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      cursor: 'pointer',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-                    }}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>
-                      {effectiveCustomPhoto
-                        ? 'Change Photo'
-                        : isClockProduct
-                        ? 'Click Clock to Upload Photo'
-                        : 'Click to Upload Photo'}
-                    </span>
-                  </button>
-                )}
-
                 {customText.trim() && (
                   <div
                     className={`pdp-draggable-text-box ${isDragging ? 'is-dragging' : ''}`}
@@ -1502,30 +1555,7 @@ export default function ProductDetailPage() {
             ) : (
               <>
 
-            {/* 1. Frame Finish Selector (ONLY for Photo Frame products) */}
-            {isFrameProduct && (
-              <div className="pdp-selector-row">
-                <div className="pdp-selector-label">
-                  <Palette className="w-4 h-4 text-amber-600" />
-                  <span>Frame Finish</span>
-                </div>
-                <select
-                  value={frameFinish}
-                  onChange={(e) => {
-                    sounds.playPop(480);
-                    setFrameFinish(e.target.value as FrameFinish);
-                  }}
-                  className="pdp-selector-select"
-                >
-                  <option value="gold">🟡 24K Royal Gold</option>
-                  <option value="oak">🟤 Scandinavian Oak</option>
-                  <option value="obsidian">⚫ Obsidian Noir</option>
-                  <option value="rosegold">🌸 18K Rose Gold</option>
-                </select>
-              </div>
-            )}
-
-            {/* 2. Matting Selector (ONLY for Photo Frame products) */}
+            {/* 1. Matting Selector (ONLY for Photo Frame products) */}
             {isFrameProduct && (
               <div className="pdp-selector-row">
                 <div className="pdp-selector-label">
@@ -1547,30 +1577,28 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* 3. Size Selector (ONLY for Photo Frame products) */}
-            {isFrameProduct && (
+            {/* 2. Dynamic Size Selector (Admin Configurable Globally & Per-Product) */}
+            {showSizeSelector && availableSizes.length > 0 && (
               <div className="pdp-selector-row">
                 <div className="pdp-selector-label">
                   <Maximize className="w-4 h-4 text-amber-600" />
                   <span>Size</span>
                 </div>
                 <select
-                  value={frameSize}
+                  value={resolvedFrameSizeId}
                   onChange={(e) => {
                     sounds.playPop(480);
-                    setFrameSize(e.target.value as FrameSize);
+                    setFrameSize(e.target.value);
                   }}
                   className="pdp-selector-select"
                 >
-                  <option value="petite">
-                    {sizeOptions.petite.label} • {sizeOptions.petite.dimensions}
-                  </option>
-                  <option value="classic">
-                    {sizeOptions.classic.label} • {sizeOptions.classic.dimensions} (+₹{sizeOptions.classic.extraPrice})
-                  </option>
-                  <option value="imperial">
-                    {sizeOptions.imperial.label} • {sizeOptions.imperial.dimensions} (+₹{sizeOptions.imperial.extraPrice.toLocaleString('en-IN')})
-                  </option>
+                  {availableSizes.map((sz) => (
+                    <option key={sz.id} value={sz.id}>
+                      {sz.label}
+                      {sz.dimensions ? ` • ${sz.dimensions}` : ''}
+                      {sz.extraPrice > 0 ? ` (+₹${sz.extraPrice.toLocaleString('en-IN')})` : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
             )}
@@ -1710,6 +1738,7 @@ export default function ProductDetailPage() {
                             onClick={() => {
                               sounds.playPop(420);
                               setCollagePhotos([]);
+                              setGlobalCustomPhotos([]);
                               setSelectedGridSlotIdx(0);
                             }}
                             style={{
@@ -2171,7 +2200,7 @@ export default function ProductDetailPage() {
                   const unitImg =
                     cfg.collagePhotos[0]?.src || cfg.unitPhoto || customPhoto || product.image;
                   const unitPrice =
-                    product.price + (isFrameProduct ? sizeOptions[cfg.frameSize].extraPrice : 0);
+                    product.price + (showSizeSelector ? resolveSizeOption(cfg.frameSize)?.extraPrice || 0 : 0);
                   const customCount = cfg.collagePhotos.length;
                   const hasCustomText =
                     cfg.textLayers.length > 0 ||
@@ -2294,27 +2323,18 @@ export default function ProductDetailPage() {
               return (
                 <div key={item.id} className="pdp-rec-card">
                   <div className="pdp-rec-card-media">
-                    {customPhoto && isClockItem(item.category, item.title) ? (
-                      <ClockPhotoDialPreview
-                        titleOrId={`${item.id} ${item.title}`}
-                        photoSrc={customPhoto}
-                        zoom={photoZoom}
-                        pan={photoPan}
-                        compact
-                      />
-                    ) : (
-                      <img
-                        src={customPhoto && isPhotoCustomizableProduct(item.category, item.title) ? customPhoto : item.image}
-                        alt={item.title}
-                        style={
-                          item.category === 'wall-clocks'
-                            ? { objectFit: 'contain', background: '#ffffff', padding: 8 }
-                            : customPhoto && isPhotoCustomizableProduct(item.category, item.title)
-                            ? { transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})` }
-                            : undefined
-                        }
-                      />
-                    )}
+                    <ProductCustomPreview
+                      product={item}
+                      customPhoto={customPhoto}
+                      customPhotos={customPhotos}
+                      photoZoom={photoZoom}
+                      photoPan={photoPan}
+                      imgStyle={
+                        item.category === 'wall-clocks'
+                          ? { objectFit: 'contain', background: '#ffffff', padding: 8 }
+                          : undefined
+                      }
+                    />
                     <span className="pdp-rec-badge">{item.badge}</span>
                     <button
                       className="pdp-rec-wish-btn"
@@ -2362,7 +2382,7 @@ export default function ProductDetailPage() {
                       onClick={(e) => handleQuickAdd(item, e)}
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Add to Bag</span>
+                      <span>Add to Cart</span>
                     </button>
                   </div>
                 </div>
@@ -2398,14 +2418,12 @@ export default function ProductDetailPage() {
               return (
                 <div key={item.id} className="pdp-rec-card">
                   <div className="pdp-rec-card-media">
-                    <img
-                      src={customPhoto && isPhotoCustomizableProduct(item.category, item.title) ? customPhoto : item.image}
-                      alt={item.title}
-                      style={
-                        customPhoto && isPhotoCustomizableProduct(item.category, item.title)
-                          ? { transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})` }
-                          : undefined
-                      }
+                    <ProductCustomPreview
+                      product={item}
+                      customPhoto={customPhoto}
+                      customPhotos={customPhotos}
+                      photoZoom={photoZoom}
+                      photoPan={photoPan}
                     />
                     <span className="pdp-rec-badge">{item.badge}</span>
                     <button
@@ -2454,7 +2472,7 @@ export default function ProductDetailPage() {
                       onClick={(e) => handleQuickAdd(item, e)}
                     >
                       <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Add to Bag</span>
+                      <span>Add to Cart</span>
                     </button>
                   </div>
                 </div>

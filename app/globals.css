@@ -551,7 +551,8 @@ a:visited {
 }
 
 html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
+    overflow-x: clip;
     color-scheme: light;
 }
 
@@ -560,13 +561,16 @@ body {
     color: var(--text-primary);
     font-family: var(--font-sans);
     line-height: 1.6;
-    overflow-x: hidden;
+    overflow-x: clip;
     position: relative;
     background-image:
         radial-gradient(at 10% 20%, rgba(254, 240, 220, 0.55) 0px, transparent 50%),
         radial-gradient(at 90% 10%, rgba(253, 230, 235, 0.5) 0px, transparent 50%),
         radial-gradient(at 50% 80%, rgba(240, 245, 255, 0.5) 0px, transparent 60%);
-    background-attachment: fixed;
+}
+
+.hscraft-cinema-root {
+    overflow-x: clip;
 }
 
 /* Background Lusion Ambient Color Clouds */
@@ -650,7 +654,7 @@ body {
 .header-container {
     max-width: 1400px;
     margin: 0 auto;
-    padding: 1rem 2rem;
+    padding: 0.6rem 2rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -814,6 +818,57 @@ body {
     color: #ffffff;
     border-color: transparent;
     box-shadow: var(--shadow-gold);
+}
+
+/* Header Wishlist & Cart Squircle Buttons with Floating Top Badge */
+.nav-icon-square-btn {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: #ffffff;
+    border: 1px solid #e7e5e4;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nav-icon-square-btn:hover {
+    transform: translateY(-1px);
+    border-color: rgba(212, 175, 55, 0.55);
+    box-shadow: 0 6px 14px rgba(180, 140, 54, 0.14);
+}
+
+.nav-icon-top-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.nav-icon-top-badge.is-zero {
+    background: #64748b;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
 }
 
 .btn-cart-luxury {
@@ -7808,7 +7863,7 @@ body {
     position: relative;
     padding: 90px 24px;
     background: linear-gradient(180deg, #faf7f2 0%, #ffffff 50%, #faf6ee 100%);
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 .airborne-catalog-container {
@@ -9318,6 +9373,36 @@ body {
 .pdp-v2-physical-frame.frame-size-imperial {
     width: 465px;
     height: 555px;
+}
+
+.pdp-v2-physical-frame.is-collage-square.frame-size-petite {
+    width: 390px;
+    height: 390px;
+}
+
+.pdp-v2-physical-frame.is-collage-square.frame-size-classic {
+    width: 440px;
+    height: 440px;
+}
+
+.pdp-v2-physical-frame.is-collage-square.frame-size-imperial {
+    width: 480px;
+    height: 480px;
+}
+
+.pdp-v2-physical-frame.is-collage-landscape.frame-size-petite {
+    width: 430px;
+    height: 335px;
+}
+
+.pdp-v2-physical-frame.is-collage-landscape.frame-size-classic {
+    width: 485px;
+    height: 375px;
+}
+
+.pdp-v2-physical-frame.is-collage-landscape.frame-size-imperial {
+    width: 520px;
+    height: 400px;
 }
 
 .frame-moulding-outer {
@@ -12067,7 +12152,8 @@ body {
     perspective: 1200px;
     transform-style: preserve-3d;
     box-sizing: border-box;
-    animation: cardLevitate 4.5s ease-in-out infinite alternate;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
 }
 
 @keyframes cardLevitate {
@@ -16119,7 +16205,7 @@ body {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 48px;
-    align-items: center;
+    align-items: start;
 }
 
 @media (max-width: 960px) {
@@ -18011,7 +18097,21 @@ a {
     }
 
     .header-actions {
-        gap: 6px !important;
+        gap: 8px !important;
+    }
+
+    .nav-icon-square-btn {
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 12px !important;
+    }
+
+    .nav-icon-top-badge {
+        top: -5px !important;
+        right: -5px !important;
+        min-width: 18px !important;
+        height: 18px !important;
+        font-size: 10px !important;
     }
 
     .btn-cart-luxury {
@@ -18336,14 +18436,14 @@ a {
     }
 
     .gallery-stage-full-wrap {
-        padding: 8px 10px 76px !important;
+        padding: 8px 10px 10px !important;
         justify-content: space-between !important;
         gap: 6px !important;
     }
 
     .gallery-card-runway-item {
-        width: min(228px, 68vw) !important;
-        max-height: min(295px, 38vh) !important;
+        width: min(194px, 50vw) !important;
+        max-height: min(232px, 31vh) !important;
     }
 
     .gallery-bottom-hud-card {
@@ -18944,7 +19044,8 @@ a {
 /* Tablet & Mobile Native App Feel (<= 1024px) */
 @media (max-width: 1024px) {
     .site-header .brand-wrapper img {
-        height: 50px !important;
+        height: 54px !important;
+        width: 78px !important;
     }
 
     .magical-shop-root {
@@ -19017,7 +19118,8 @@ a {
     }
 
     .site-header .brand-wrapper img {
-        height: 46px !important;
+        height: 48px !important;
+        width: 72px !important;
         padding: 0 !important;
     }
 
@@ -19187,6 +19289,22 @@ a {
         height: min(270px, 78vw) !important;
     }
 
+    .pdp-v2-physical-frame.is-collage-square,
+    .pdp-v2-physical-frame.is-collage-square.frame-size-petite,
+    .pdp-v2-physical-frame.is-collage-square.frame-size-classic,
+    .pdp-v2-physical-frame.is-collage-square.frame-size-imperial {
+        width: min(296px, 84vw) !important;
+        height: min(296px, 84vw) !important;
+    }
+
+    .pdp-v2-physical-frame.is-collage-landscape,
+    .pdp-v2-physical-frame.is-collage-landscape.frame-size-petite,
+    .pdp-v2-physical-frame.is-collage-landscape.frame-size-classic,
+    .pdp-v2-physical-frame.is-collage-landscape.frame-size-imperial {
+        width: min(322px, 88vw) !important;
+        height: min(252px, 68vw) !important;
+    }
+
     .pdp-simple-details {
         padding-top: 0 !important;
     }
@@ -19303,6 +19421,22 @@ a {
     .pdp-v2-physical-frame.frame-size-imperial {
         width: min(355px, 80vw) !important;
         height: min(395px, 86vw) !important;
+    }
+
+    .pdp-v2-physical-frame.is-collage-square,
+    .pdp-v2-physical-frame.is-collage-square.frame-size-petite,
+    .pdp-v2-physical-frame.is-collage-square.frame-size-classic,
+    .pdp-v2-physical-frame.is-collage-square.frame-size-imperial {
+        width: min(380px, 80vw) !important;
+        height: min(380px, 80vw) !important;
+    }
+
+    .pdp-v2-physical-frame.is-collage-landscape,
+    .pdp-v2-physical-frame.is-collage-landscape.frame-size-petite,
+    .pdp-v2-physical-frame.is-collage-landscape.frame-size-classic,
+    .pdp-v2-physical-frame.is-collage-landscape.frame-size-imperial {
+        width: min(430px, 86vw) !important;
+        height: min(335px, 66vw) !important;
     }
 }
 

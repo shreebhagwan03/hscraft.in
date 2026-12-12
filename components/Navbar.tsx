@@ -13,7 +13,7 @@ import {
   PROFILE_EVENT_NAME,
 } from '@/lib/customer-profile';
 import {
-  ShoppingBag,
+  ShoppingCart,
   Heart,
   Coins,
   User,
@@ -77,12 +77,12 @@ export const Navbar: React.FC = () => {
               src="/logo.png?v=2"
               alt="HSCraft"
               style={{
-                height: 58,
-                width: 'auto',
+                height: 64,
+                width: 96,
                 display: 'block',
-                objectFit: 'contain',
+                objectFit: 'fill',
                 background: 'transparent',
-                filter: 'drop-shadow(0 2px 6px rgba(138, 92, 24, 0.15))',
+                filter: 'drop-shadow(0 2px 6px rgba(138, 92, 24, 0.16))',
                 flexShrink: 0,
               }}
             />
@@ -139,29 +139,32 @@ export const Navbar: React.FC = () => {
               </div>
             </Link>
 
-            {/* Wishlist Button */}
+            {/* Wishlist Icon Button with Top-Right Corner Badge */}
             <Link
               href="/shop"
-              className="action-icon-pill wishlist-pill-header"
+              className="nav-icon-square-btn"
               onClick={() => sounds.playPop(460)}
               title="Wishlist"
+              aria-label="Wishlist"
             >
-              <Heart className="w-4 h-4 text-stone-700" />
-              <span className="action-pill-label">Wishlist</span>
+              <Heart className="w-[18px] h-[18px] fill-red-600 text-red-600" />
               {wishlistCount > 0 && (
-                <span className="cart-counter">{wishlistCount}</span>
+                <span className="nav-icon-top-badge">{wishlistCount}</span>
               )}
             </Link>
 
-            {/* Cart / Add to Cart Button */}
+            {/* Cart Icon Button with Top-Right Corner Badge */}
             <button
-              className="btn-cart-luxury"
+              type="button"
+              className="nav-icon-square-btn"
               onClick={openCart}
               title="Open Cart"
+              aria-label="Open Cart"
             >
-              <ShoppingBag className="w-4 h-4 text-white" />
-              <span className="cart-text-label">Cart</span>
-              <span className="cart-badge-count">{totalCount}</span>
+              <ShoppingCart className="w-[18px] h-[18px] text-slate-700" />
+              <span className={`nav-icon-top-badge ${totalCount === 0 ? 'is-zero' : ''}`}>
+                {totalCount}
+              </span>
             </button>
           </div>
         </div>

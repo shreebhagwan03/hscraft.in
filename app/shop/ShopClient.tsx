@@ -3,12 +3,14 @@
 import React, { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
 import { sounds } from '@/lib/audio';
 import { ProductCategory, Product } from '@/lib/products-data';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from '@/components/ClockPhotoDialPreview';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import {
   ShoppingBag,
   Star,
@@ -48,9 +50,11 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     isWishlisted,
     openCart,
     customPhoto,
+    customPhotos,
     photoZoom,
     photoPan,
     uploadGlobalPhotoFile,
+    uploadGlobalPhotoFiles,
     setGlobalCustomPhoto,
     setPhotoZoom,
     resetPhotoTransform,
@@ -182,35 +186,16 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     }, 1800);
   };
 
-  const renderProductMedia = (p: Product, imgClassName: string) => {
-    const canCustom = isPhotoCustomizableProduct(p.category, p.title);
-    const isClk = isClockItem(p.category, p.title);
-    if (customPhoto && isClk) {
-      return (
-        <ClockPhotoDialPreview
-          titleOrId={`${p.id} ${p.title}`}
-          photoSrc={customPhoto}
-          zoom={photoZoom}
-          pan={photoPan}
-          compact
-        />
-      );
-    }
-    return (
-      <img
-        src={customPhoto && canCustom ? customPhoto : p.image}
-        alt={p.title}
-        className={imgClassName}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        style={
-          customPhoto && canCustom
-            ? { transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})` }
-            : undefined
-        }
-      />
-    );
-  };
+  const renderProductMedia = (p: Product, imgClassName: string) => (
+    <ProductCustomPreview
+      product={p}
+      customPhoto={customPhoto}
+      customPhotos={customPhotos}
+      photoZoom={photoZoom}
+      photoPan={photoPan}
+      imgClassName={imgClassName}
+    />
+  );
 
   // Shared compact 2-button action row: Add to Cart + Shop Now
   const renderCardActions = (p: Product, addClass: string, isAdded: boolean) => (
@@ -439,11 +424,16 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
                     style={{ display: 'none' }}
                     onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        await uploadGlobalPhotoFile(file);
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 1) {
+                        await uploadGlobalPhotoFiles(files);
+                        sounds.playPop(560);
+                        e.target.value = '';
+                      } else if (files[0]) {
+                        await uploadGlobalPhotoFile(files[0]);
                         sounds.playPop(560);
                         e.target.value = '';
                       }
@@ -518,8 +508,18 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
                   const cardType = idx % 8;
 
                   return (
-                    <div
-                      key={p.id}
+                    <motion.div
+                      key={`${selectedCat}-${p.id}`}
+                      initial={{ opacity: 0, y: 26, scale: 0.94 }}
+                      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                      viewport={{ once: true, amount: 0.04 }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: 165,
+                        damping: 20,
+                        delay: Math.min((idx % 5) * 0.045, 0.2),
+                      }}
+                      whileHover={{ y: -6, transition: { duration: 0.2 } }}
                       className={`trending-card-wrapper anim-var-${animVariant} float-delay-${floatDelay} card-type-${cardType} ${p.category === 'wall-clocks' ? 'is-clock-card' : ''}`}
                     >
                       {/* ============================================================= */}
@@ -872,7 +872,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                       {/* Floating Ground Shadow with Breathing Physics */}
                       <div className="card-ground-shadow" />
-                    </div>
+                    </motion.div>
                   );
                 }))}
               </div>

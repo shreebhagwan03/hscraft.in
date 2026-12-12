@@ -8,6 +8,7 @@ import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from './ClockPhotoDialPreview';
+import { ProductCustomPreview } from './ProductCustomPreview';
 import { sounds } from '@/lib/audio';
 import {
   Sparkles,
@@ -48,7 +49,7 @@ const EXHIBIT_SLOTS: ExhibitSlot[] = [
 
 export const HomeWalkthrough3D: React.FC = () => {
   const router = useRouter();
-  const { addToCart, isWishlisted, toggleWishlist, customPhoto, photoZoom, photoPan } = useCart();
+  const { addToCart, isWishlisted, toggleWishlist, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   const { products: firestoreProducts } = useCatalog();
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -362,29 +363,13 @@ export const HomeWalkthrough3D: React.FC = () => {
                         )}
 
                         <div className="pdp-3d-card-media">
-                          {customPhoto && isClockItem(item.category, item.title) ? (
-                            <ClockPhotoDialPreview
-                              titleOrId={`${item.id} ${item.title}`}
-                              photoSrc={customPhoto}
-                              zoom={photoZoom}
-                              pan={photoPan}
-                              compact
-                            />
-                          ) : (
-                            <img
-                              src={
-                                customPhoto && isPhotoCustomizableProduct(item.category, item.title)
-                                  ? customPhoto
-                                  : item.image
-                              }
-                              alt={item.title}
-                              style={
-                                customPhoto && isPhotoCustomizableProduct(item.category, item.title)
-                                  ? { transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})` }
-                                  : undefined
-                              }
-                            />
-                          )}
+                          <ProductCustomPreview
+                            product={item}
+                            customPhoto={customPhoto}
+                            customPhotos={customPhotos}
+                            photoZoom={photoZoom}
+                            photoPan={photoPan}
+                          />
                           <span className="pdp-3d-card-badge">{item.badge}</span>
                           <button
                             type="button"
@@ -518,29 +503,13 @@ export const HomeWalkthrough3D: React.FC = () => {
                   }}
                 >
                   <div className="pdp-rec-card-media">
-                    {customPhoto && isClockItem(item.category, item.title) ? (
-                      <ClockPhotoDialPreview
-                        titleOrId={`${item.id} ${item.title}`}
-                        photoSrc={customPhoto}
-                        zoom={photoZoom}
-                        pan={photoPan}
-                        compact
-                      />
-                    ) : (
-                      <img
-                        src={
-                          customPhoto && isPhotoCustomizableProduct(item.category, item.title)
-                            ? customPhoto
-                            : item.image
-                        }
-                        alt={item.title}
-                        style={
-                          customPhoto && isPhotoCustomizableProduct(item.category, item.title)
-                            ? { transform: `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})` }
-                            : undefined
-                        }
-                      />
-                    )}
+                    <ProductCustomPreview
+                      product={item}
+                      customPhoto={customPhoto}
+                      customPhotos={customPhotos}
+                      photoZoom={photoZoom}
+                      photoPan={photoPan}
+                    />
                     <span className="pdp-rec-badge">{item.badge}</span>
                     <button
                       type="button"

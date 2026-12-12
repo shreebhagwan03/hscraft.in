@@ -43,12 +43,12 @@ export const Footer: React.FC = () => {
               src="/logo.png?v=2"
               alt="HSCraft"
               style={{
-                height: 82,
-                width: 'auto',
+                height: 92,
+                width: 134,
                 display: 'block',
-                objectFit: 'contain',
+                objectFit: 'fill',
                 background: 'transparent',
-                filter: 'drop-shadow(0 2px 8px rgba(138, 92, 24, 0.15))',
+                filter: 'drop-shadow(0 2px 8px rgba(138, 92, 24, 0.16))',
                 flexShrink: 0,
               }}
             />

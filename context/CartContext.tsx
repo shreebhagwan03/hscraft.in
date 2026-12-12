@@ -55,12 +55,15 @@ interface CartContextType {
     totalCount: number;
     totalPrice: number;
     wishlistCount: number;
-    // Global Custom Photo Sync across all customizable products (Frames, Clocks, etc.)
+    // Global Custom Photo Sync across all customizable products (Frames, Clocks, Collages, etc.)
     customPhoto: string | null;
+    customPhotos: string[];
     photoZoom: number;
     photoPan: { x: number; y: number };
     setGlobalCustomPhoto: (dataUrl: string | null) => void;
+    setGlobalCustomPhotos: (dataUrls: string[]) => void;
     uploadGlobalPhotoFile: (file: File) => Promise<void>;
+    uploadGlobalPhotoFiles: (files: File[]) => Promise<void>;
     setPhotoZoom: React.Dispatch<React.SetStateAction<number>>;
     setPhotoPan: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>;
     resetPhotoTransform: () => void;
@@ -92,6 +95,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [customPhoto, setCustomPhoto] = useState<string | null>(null);
+    const [customPhotos, setCustomPhotos] = useState<string[]>([]);
     const [photoZoom, setPhotoZoom] = useState<number>(1);
     const [photoPan, setPhotoPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -121,6 +125,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const savedPhoto = localStorage.getItem('hscraft_custom_photo_v1');
             if (savedPhoto) {
                 setCustomPhoto(savedPhoto);
+            }
+
+            const savedPhotos = localStorage.getItem('hscraft_custom_photos_v1');
+            if (savedPhotos) {
+                const parsedPhotos = JSON.parse(savedPhotos);
+                if (Array.isArray(parsedPhotos) && parsedPhotos.length > 0) {
+                    setCustomPhotos(parsedPhotos.filter((s) => typeof s === 'string' && Boolean(s)));
+                }
+            } else if (savedPhoto) {
+                setCustomPhotos([savedPhoto]);
             }
 
             const savedTransform = localStorage.getItem('hscraft_photo_transform_v1');
@@ -178,6 +192,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     useEffect(() => {
         try {
+            if (customPhotos.length > 0) {
+                localStorage.setItem('hscraft_custom_photos_v1', JSON.stringify(customPhotos.slice(0, 8)));
+            } else {
+                localStorage.removeItem('hscraft_custom_photos_v1');
+            }
+        } catch {}
+    }, [customPhotos]);
+
+    useEffect(() => {
+        try {
             localStorage.setItem(
                 'hscraft_photo_transform_v1',
                 JSON.stringify({ zoom: photoZoom, pan: photoPan })
@@ -187,6 +211,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const setGlobalCustomPhoto = (dataUrl: string | null) => {
         setCustomPhoto(dataUrl);
+        setCustomPhotos(dataUrl ? [dataUrl] : []);
+        setPhotoZoom(1);
+        setPhotoPan({ x: 0, y: 0 });
+    };
+
+    const setGlobalCustomPhotos = (dataUrls: string[]) => {
+        const cleaned = dataUrls.filter(Boolean).slice(0, 12);
+        setCustomPhotos(cleaned);
+        setCustomPhoto(cleaned[0] || null);
         setPhotoZoom(1);
         setPhotoPan({ x: 0, y: 0 });
     };
@@ -194,6 +227,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const uploadGlobalPhotoFile = async (file: File) => {
         const compressed = await compressImageToDataUrl(file);
         setGlobalCustomPhoto(compressed);
+    };
+
+    const uploadGlobalPhotoFiles = async (files: File[]) => {
+        const picked = files.slice(0, 10);
+        if (!picked.length) return;
+        const compressedList = await Promise.all(
+            picked.map((f) => compressImageToDataUrl(f, 640, 0.78))
+        );
+        setGlobalCustomPhotos(compressedList);
     };
 
     const resetPhotoTransform = () => {
@@ -398,10 +440,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 totalPrice,
                 wishlistCount,
                 customPhoto,
+                customPhotos,
                 photoZoom,
                 photoPan,
                 setGlobalCustomPhoto,
+                setGlobalCustomPhotos,
                 uploadGlobalPhotoFile,
+                uploadGlobalPhotoFiles,
                 setPhotoZoom,
                 setPhotoPan,
                 resetPhotoTransform,

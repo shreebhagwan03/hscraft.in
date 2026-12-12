@@ -8,6 +8,19 @@ export interface ProductCategory {
   badge: string;
 }
 
+export interface ProductSizeOption {
+  id: string;
+  label: string;
+  dimensions: string;
+  extraPrice: number;
+}
+
+export const DEFAULT_FRAME_SIZES: ProductSizeOption[] = [
+  { id: 'petite', label: 'Petite Desk', dimensions: '8" × 10" (20 × 25 cm)', extraPrice: 0 },
+  { id: 'classic', label: 'Studio Classic', dimensions: '12" × 16" (30 × 40 cm)', extraPrice: 600 },
+  { id: 'imperial', label: 'Imperial Estate', dimensions: '18" × 24" (45 × 60 cm)', extraPrice: 1400 },
+];
+
 export interface Product {
   id: string;
   title: string;
@@ -21,6 +34,7 @@ export interface Product {
   reviews: number;
   specs: string;
   description: string;
+  sizes?: ProductSizeOption[];
 }
 
 export const CATEGORIES: ProductCategory[] = [];

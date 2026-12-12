@@ -12,6 +12,7 @@ import { HomeWalkthrough3D } from '@/components/HomeWalkthrough3D';
 import { MagicToyChestSection } from '@/components/MagicToyChestSection';
 import { AirborneCatalog } from '@/components/AirborneCatalog';
 import { Quick3DModal, Quick3DProduct } from '@/components/Quick3DModal';
+import { useCatalog } from '@/context/CatalogContext';
 import { sounds } from '@/lib/audio';
 import {
   Sparkles,
@@ -33,6 +34,14 @@ if (typeof window !== 'undefined') {
 export default function HomePage() {
   const router = useRouter();
   const pageRef = useRef<HTMLDivElement>(null);
+  const { products, categories } = useCatalog();
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [products.length, categories.length]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -43,13 +52,13 @@ export default function HomePage() {
     }
 
     const lenis = new Lenis({
-      duration: 0.85,
+      duration: 0.72,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      wheelMultiplier: 1.15,
-      touchMultiplier: 1.8,
+      wheelMultiplier: 1.05,
+      touchMultiplier: 1.5,
     });
     (window as any).__lenis = lenis;
 
@@ -71,7 +80,7 @@ export default function HomePage() {
       lenis.raf(time * 1000);
     };
     gsap.ticker.add(tickerFn);
-    gsap.ticker.lagSmoothing(500, 33);
+    gsap.ticker.lagSmoothing(0);
 
     const ctx = gsap.context(() => {
       // 1. Story fade in for standard items (plays once, never reverses on scroll up)

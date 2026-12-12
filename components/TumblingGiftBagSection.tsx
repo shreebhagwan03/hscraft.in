@@ -119,7 +119,15 @@ export const TumblingGiftBagSection: React.FC = () => {
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [viewportWidth, setViewportWidth] = useState(1200);
   const touchStartXRef = useRef<number | null>(null);
+  const activeIdxRef = useRef(0);
+  const blastTlRef = useRef<gsap.core.Timeline | null>(null);
   const maxIdxRef = useRef(0);
+
+  const selectCardIndex = (nextIdx: number) => {
+    activeIdxRef.current = nextIdx;
+    maxIdxRef.current = nextIdx;
+    setActiveIdx(nextIdx);
+  };
 
   useEffect(() => {
     const updateViewport = () => setViewportWidth(window.innerWidth);
@@ -165,6 +173,13 @@ export const TumblingGiftBagSection: React.FC = () => {
   // Ref to ensure audio/confetti only fires once per downward scroll crossing
   const hasBlastedRef = useRef(false);
 
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [bagProducts.length]);
+
   const handleChestMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isExploded) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -179,10 +194,13 @@ export const TumblingGiftBagSection: React.FC = () => {
 
   // Reset gift chest back to pristine closed state (when scrolling back up above section)
   const resetBoxToClosedState = () => {
+    if (blastTlRef.current) {
+      blastTlRef.current.kill();
+      blastTlRef.current = null;
+    }
     hasBlastedRef.current = false;
     setIsExploded(false);
-    maxIdxRef.current = 0;
-    setActiveIdx(0);
+    selectCardIndex(0);
 
     if (boxLidRef.current) gsap.set(boxLidRef.current, { clearProps: 'all' });
     if (boxFlapLeftRef.current) gsap.set(boxFlapLeftRef.current, { clearProps: 'all' });
@@ -213,7 +231,11 @@ export const TumblingGiftBagSection: React.FC = () => {
     fireExplosionConfetti();
 
     // GSAP Blast Timeline for instant click or scroll trigger!
+    if (blastTlRef.current) {
+      blastTlRef.current.kill();
+    }
     const tl = gsap.timeline();
+    blastTlRef.current = tl;
     if (boxLidRef.current) {
       tl.to(boxLidRef.current, { y: -380, x: -85, rotateZ: -55, scale: 0.6, opacity: 0, duration: 0.8, ease: 'power2.out' }, 0);
     }
@@ -270,10 +292,9 @@ export const TumblingGiftBagSection: React.FC = () => {
         trigger: container,
         start: 'top top',
         end: 'bottom bottom',
+        invalidateOnRefresh: true,
         onEnter: () => {
-          // Fresh entrance from top: start at product 0
-          maxIdxRef.current = 0;
-          setActiveIdx(0);
+          selectCardIndex(0);
         },
         onLeaveBack: () => {
           // Scrolled back up above Section 4: reset chest back to sealed state!
@@ -282,41 +303,34 @@ export const TumblingGiftBagSection: React.FC = () => {
         onUpdate: (self) => {
           const p = self.progress;
 
-          // 1. Initial unboxing blast triggers when user enters section and scrolls gently (p >= 0.06)
+          // 1. Trigger unboxing blast cleanly when entering section (p >= 0.06)
           if (!hasBlastedRef.current && p >= 0.06) {
             triggerBlastAnimation();
           }
 
-          // If scrolled back near the top of the section (p <= 0.03), reset to closed state
-          if (p <= 0.03 && hasBlastedRef.current) {
+          // Clean hysteresis so rapid reverse scrolls near top don't flicker mid-blast
+          if (p <= 0.015 && hasBlastedRef.current) {
             resetBoxToClosedState();
             return;
           }
 
-          // 2. Downward scroll advances products at a slow, luxurious pace (p = 0.08 to 0.88)
+          // 2. Smooth bidirectional scroll pacing across revealed gift cards (p = 0.08 to 0.88)
           const count = bagCountRef.current;
           if (count > 0 && p >= 0.08 && p <= 0.88) {
             const mappedProgress = (p - 0.08) / 0.80;
             const calculatedIdx = Math.min(
-              Math.floor(mappedProgress * count),
+              Math.max(0, Math.floor(mappedProgress * count)),
               count - 1
             );
 
-            // FORWARD ONLY on scroll down:
-            // When user scrolls up (reverse scroll), it DOES NOT rewind!
-            if (self.direction === 1 && calculatedIdx > maxIdxRef.current) {
-              maxIdxRef.current = calculatedIdx;
-              setActiveIdx(calculatedIdx);
-              sounds.playPop(480 + calculatedIdx * 18);
+            if (calculatedIdx !== activeIdxRef.current) {
+              selectCardIndex(calculatedIdx);
             }
           }
 
-          // 3. Last product stays locked at the end when p > 0.88
-          if (count > 0 && p > 0.88) {
-            if (maxIdxRef.current !== count - 1) {
-              maxIdxRef.current = count - 1;
-              setActiveIdx(count - 1);
-            }
+          // 3. Last product stays selected at the end when p > 0.88
+          if (count > 0 && p > 0.88 && activeIdxRef.current !== count - 1) {
+            selectCardIndex(count - 1);
           }
         },
       });
@@ -797,7 +811,7 @@ export const TumblingGiftBagSection: React.FC = () => {
             onClick={() => {
               if (safeActiveIdx <= 0) return;
               sounds.playPop(480);
-              setActiveIdx((prev) => Math.max(0, prev - 1));
+              selectCardIndex(Math.max(0, safeActiveIdx - 1));
             }}
             disabled={safeActiveIdx === 0}
             style={{
@@ -829,11 +843,7 @@ export const TumblingGiftBagSection: React.FC = () => {
             onClick={() => {
               if (safeActiveIdx >= bagProducts.length - 1) return;
               sounds.playPop(480);
-              setActiveIdx((prev) => {
-                const next = Math.min(bagProducts.length - 1, prev + 1);
-                maxIdxRef.current = Math.max(maxIdxRef.current, next);
-                return next;
-              });
+              selectCardIndex(Math.min(bagProducts.length - 1, safeActiveIdx + 1));
             }}
             disabled={safeActiveIdx >= bagProducts.length - 1}
             style={{
@@ -875,10 +885,10 @@ export const TumblingGiftBagSection: React.FC = () => {
               if (Math.abs(delta) < 36) return;
               if (delta < 0 && safeActiveIdx < bagProducts.length - 1) {
                 sounds.playPop(500);
-                setActiveIdx((prev) => Math.min(bagProducts.length - 1, prev + 1));
+                selectCardIndex(Math.min(bagProducts.length - 1, safeActiveIdx + 1));
               } else if (delta > 0 && safeActiveIdx > 0) {
                 sounds.playPop(460);
-                setActiveIdx((prev) => Math.max(0, prev - 1));
+                selectCardIndex(Math.max(0, safeActiveIdx - 1));
               }
             }}
             style={{
@@ -924,7 +934,7 @@ export const TumblingGiftBagSection: React.FC = () => {
                   key={prod.id}
                   onClick={() => {
                     sounds.playPop(520 + idx * 40);
-                    setActiveIdx(idx);
+                    selectCardIndex(idx);
                   }}
                   initial={false}
                   animate={{

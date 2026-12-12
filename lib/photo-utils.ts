@@ -130,6 +130,358 @@ export function detectPhotoGridCount(title?: string, category?: string): number 
   return 1;
 }
 
+export interface CollageCellRect {
+  colStart: number;
+  colSpan: number;
+  rowStart: number;
+  rowSpan: number;
+  isLarge?: boolean;
+}
+
+export interface ProductCollageLayout {
+  cols: number;
+  rows: number;
+  orientation: 'landscape' | 'portrait' | 'square';
+  cells: CollageCellRect[];
+}
+
+function buildBalancedRowsLayout(
+  totalSlots: number,
+  orientation: 'landscape' | 'portrait' | 'square',
+  explicitRowCounts?: number[]
+): ProductCollageLayout {
+  let rowCounts = explicitRowCounts;
+  if (!rowCounts) {
+    const targetCols =
+      totalSlots <= 2
+        ? orientation === 'portrait'
+          ? 1
+          : 2
+        : totalSlots <= 4
+        ? 2
+        : totalSlots <= 6
+        ? orientation === 'portrait'
+          ? 2
+          : 3
+        : totalSlots <= 9
+        ? 3
+        : totalSlots <= 12
+        ? orientation === 'portrait'
+          ? 3
+          : 4
+        : 4;
+
+    const numRows = Math.max(1, Math.ceil(totalSlots / targetCols));
+    rowCounts = [];
+    let remaining = totalSlots;
+    for (let r = 0; r < numRows; r++) {
+      const leftRows = numRows - r;
+      const take = Math.ceil(remaining / leftRows);
+      rowCounts.push(take);
+      remaining -= take;
+    }
+  }
+
+  const GRID_COLS = 60;
+  const cells: CollageCellRect[] = [];
+  rowCounts.forEach((countInRow, rIdx) => {
+    const span = Math.floor(GRID_COLS / Math.max(1, countInRow));
+    for (let c = 0; c < countInRow; c++) {
+      cells.push({
+        colStart: 1 + c * span,
+        colSpan: c === countInRow - 1 ? GRID_COLS - c * span : span,
+        rowStart: rIdx + 1,
+        rowSpan: 1,
+      });
+    }
+  });
+
+  return {
+    cols: GRID_COLS,
+    rows: rowCounts.length,
+    orientation,
+    cells: cells.slice(0, totalSlots),
+  };
+}
+
+/**
+ * Generates an accurate collage grid template matching the product's title style
+ * ("1 Large + 5 Square", "Corner Star", "Hero + Stack", "Classic Grid", "Panorama Top", etc.).
+ */
+export function getProductCollageLayout(
+  title?: string,
+  overrideSlots?: number
+): ProductCollageLayout {
+  const s = (title || '').toLowerCase();
+  const totalSlots = Math.max(1, overrideSlots ?? detectPhotoGridCount(title));
+  const orientation: 'landscape' | 'portrait' | 'square' = s.includes('landscape')
+    ? 'landscape'
+    : s.includes('portrait')
+    ? 'portrait'
+    : 'square';
+
+  if (totalSlots <= 1) {
+    return {
+      cols: 1,
+      rows: 1,
+      orientation,
+      cells: [{ colStart: 1, colSpan: 1, rowStart: 1, rowSpan: 1, isLarge: true }],
+    };
+  }
+
+  const hasHeroStyle =
+    /\d+\s*[a-z]*\s*\+\s*\d+/.test(s) ||
+    s.includes('corner star') ||
+    s.includes('side star') ||
+    s.includes('hero') ||
+    s.includes('large') ||
+    s.includes('masonry');
+
+  // "1 Large + 5 Square" (6 slots): 2x2 hero top-left + 2 right + 3 bottom
+  if (totalSlots === 6 && hasHeroStyle) {
+    return {
+      cols: 3,
+      rows: 3,
+      orientation,
+      cells: [
+        { colStart: 1, colSpan: 2, rowStart: 1, rowSpan: 2, isLarge: true },
+        { colStart: 3, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 2, rowSpan: 1 },
+        { colStart: 1, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 2, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 3, rowSpan: 1 },
+      ],
+    };
+  }
+
+  // "10 Photo Corner Star Landscape/Square Collage" (1 hero + 4 top-right 2x2 + 5 bottom)
+  if (totalSlots === 10 && hasHeroStyle) {
+    const heroOnRight = s.includes('side star');
+    const heroColStart = heroOnRight ? 3 : 1;
+    const stackColStart = heroOnRight ? 1 : 4;
+    return {
+      cols: 5,
+      rows: 3,
+      orientation,
+      cells: [
+        { colStart: heroColStart, colSpan: 3, rowStart: 1, rowSpan: 2, isLarge: true },
+        { colStart: stackColStart, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        { colStart: stackColStart + 1, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        { colStart: stackColStart, colSpan: 1, rowStart: 2, rowSpan: 1 },
+        { colStart: stackColStart + 1, colSpan: 1, rowStart: 2, rowSpan: 1 },
+        { colStart: 1, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 2, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 4, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 5, colSpan: 1, rowStart: 3, rowSpan: 1 },
+      ],
+    };
+  }
+
+  // "10 Photo Classic Grid Landscape Collage" (4 top + 3 middle + 3 bottom)
+  if (totalSlots === 10) {
+    return buildBalancedRowsLayout(10, orientation, [4, 3, 3]);
+  }
+
+  // "2 Photo Hero + Stack" vs standard 2
+  if (totalSlots === 2) {
+    if (hasHeroStyle) {
+      return {
+        cols: 3,
+        rows: 1,
+        orientation,
+        cells: [
+          { colStart: 1, colSpan: 2, rowStart: 1, rowSpan: 1, isLarge: true },
+          { colStart: 3, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        ],
+      };
+    }
+    return buildBalancedRowsLayout(2, orientation);
+  }
+
+  // "3 Photo Corner Star / Masonry"
+  if (totalSlots === 3 && hasHeroStyle) {
+    return {
+      cols: 3,
+      rows: 2,
+      orientation,
+      cells: [
+        { colStart: 1, colSpan: 2, rowStart: 1, rowSpan: 2, isLarge: true },
+        { colStart: 3, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 2, rowSpan: 1 },
+      ],
+    };
+  }
+
+  // "4 Photo Corner Star / Hero + Stack"
+  if (totalSlots === 4 && hasHeroStyle) {
+    return {
+      cols: 3,
+      rows: 3,
+      orientation,
+      cells: [
+        { colStart: 1, colSpan: 3, rowStart: 1, rowSpan: 2, isLarge: true },
+        { colStart: 1, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 2, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 3, rowSpan: 1 },
+      ],
+    };
+  }
+
+  // 5 Photo Hero + 2x2 Stack
+  if (totalSlots === 5 && hasHeroStyle) {
+    return {
+      cols: 4,
+      rows: 2,
+      orientation,
+      cells: [
+        { colStart: 1, colSpan: 2, rowStart: 1, rowSpan: 2, isLarge: true },
+        { colStart: 3, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        { colStart: 4, colSpan: 1, rowStart: 1, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 2, rowSpan: 1 },
+        { colStart: 4, colSpan: 1, rowStart: 2, rowSpan: 1 },
+      ],
+    };
+  }
+
+  // 7, 8, 9 with Hero/Star
+  if (totalSlots === 7 && hasHeroStyle) {
+    return {
+      cols: 4,
+      rows: 3,
+      orientation,
+      cells: [
+        { colStart: 1, colSpan: 2, rowStart: 1, rowSpan: 2, isLarge: true },
+        { colStart: 3, colSpan: 2, rowStart: 1, rowSpan: 1 },
+        { colStart: 3, colSpan: 2, rowStart: 2, rowSpan: 1 },
+        { colStart: 1, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 2, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 3, colSpan: 1, rowStart: 3, rowSpan: 1 },
+        { colStart: 4, colSpan: 1, rowStart: 3, rowSpan: 1 },
+      ],
+    };
+  }
+
+  if ((totalSlots === 8 || totalSlots === 9) && hasHeroStyle) {
+    const bottomCount = totalSlots === 8 ? 3 : 4;
+    const GRID_COLS = 12;
+    const bottomSpan = GRID_COLS / bottomCount;
+    const cells: CollageCellRect[] = [
+      { colStart: 1, colSpan: 6, rowStart: 1, rowSpan: 2, isLarge: true },
+      { colStart: 7, colSpan: 3, rowStart: 1, rowSpan: 1 },
+      { colStart: 10, colSpan: 3, rowStart: 1, rowSpan: 1 },
+      { colStart: 7, colSpan: 3, rowStart: 2, rowSpan: 1 },
+      { colStart: 10, colSpan: 3, rowStart: 2, rowSpan: 1 },
+    ];
+    for (let i = 0; i < bottomCount; i++) {
+      cells.push({
+        colStart: 1 + i * bottomSpan,
+        colSpan: bottomSpan,
+        rowStart: 3,
+        rowSpan: 1,
+      });
+    }
+    return { cols: GRID_COLS, rows: 3, orientation, cells };
+  }
+
+  // 11 Photo ("Hero + Stack", "Corner Star", "Classic Grid", "Panorama Top")
+  if (totalSlots === 11) {
+    if (s.includes('panorama')) {
+      return {
+        cols: 5,
+        rows: 3,
+        orientation,
+        cells: [
+          { colStart: 1, colSpan: 5, rowStart: 1, rowSpan: 1, isLarge: true },
+          ...[1, 2, 3, 4, 5].map((c) => ({ colStart: c, colSpan: 1, rowStart: 2, rowSpan: 1 })),
+          ...[1, 2, 3, 4, 5].map((c) => ({ colStart: c, colSpan: 1, rowStart: 3, rowSpan: 1 })),
+        ],
+      };
+    }
+    if (hasHeroStyle) {
+      return {
+        cols: 12,
+        rows: 3,
+        orientation,
+        cells: [
+          { colStart: 1, colSpan: 6, rowStart: 1, rowSpan: 2, isLarge: true },
+          { colStart: 7, colSpan: 3, rowStart: 1, rowSpan: 1 },
+          { colStart: 10, colSpan: 3, rowStart: 1, rowSpan: 1 },
+          { colStart: 7, colSpan: 3, rowStart: 2, rowSpan: 1 },
+          { colStart: 10, colSpan: 3, rowStart: 2, rowSpan: 1 },
+          ...[0, 1, 2, 3, 4, 5].map((i) => ({
+            colStart: 1 + i * 2,
+            colSpan: 2,
+            rowStart: 3,
+            rowSpan: 1,
+          })),
+        ],
+      };
+    }
+    return buildBalancedRowsLayout(11, orientation, [4, 4, 3]);
+  }
+
+  // 12 Photo ("Panorama Top", "Corner Star", "Side Star", "Hero + Stack", "Classic Grid")
+  if (totalSlots === 12) {
+    if (s.includes('panorama')) {
+      const cells: CollageCellRect[] = [
+        { colStart: 1, colSpan: 60, rowStart: 1, rowSpan: 1, isLarge: true },
+      ];
+      for (let i = 0; i < 6; i++) {
+        cells.push({ colStart: 1 + i * 10, colSpan: 10, rowStart: 2, rowSpan: 1 });
+      }
+      for (let i = 0; i < 5; i++) {
+        cells.push({ colStart: 1 + i * 12, colSpan: 12, rowStart: 3, rowSpan: 1 });
+      }
+      return { cols: 60, rows: 3, orientation, cells };
+    }
+    if (hasHeroStyle) {
+      const heroSide = s.includes('side star');
+      const cells: CollageCellRect[] = [
+        {
+          colStart: heroSide ? 19 : 1,
+          colSpan: 24,
+          rowStart: 1,
+          rowSpan: 2,
+          isLarge: true,
+        },
+      ];
+      const stackCols = heroSide ? [1, 10, 43, 52] : [25, 37, 49];
+      const stackSpan = heroSide ? 9 : 12;
+      if (heroSide) {
+        // 4 left/right cols x 2 rows = 8? Only need 6 around center + 5 bottom -> use 3+3+5 = 11 -> better 3x2 + 5 bottom
+        return {
+          cols: 60,
+          rows: 3,
+          orientation,
+          cells: [
+            { colStart: 21, colSpan: 20, rowStart: 1, rowSpan: 2, isLarge: true },
+            { colStart: 1, colSpan: 10, rowStart: 1, rowSpan: 1 },
+            { colStart: 11, colSpan: 10, rowStart: 1, rowSpan: 1 },
+            { colStart: 1, colSpan: 10, rowStart: 2, rowSpan: 1 },
+            { colStart: 11, colSpan: 10, rowStart: 2, rowSpan: 1 },
+            { colStart: 41, colSpan: 10, rowStart: 1, rowSpan: 1 },
+            { colStart: 51, colSpan: 10, rowStart: 1, rowSpan: 1 },
+            { colStart: 41, colSpan: 20, rowStart: 2, rowSpan: 1 },
+            ...[0, 1, 2, 3].map((i) => ({ colStart: 1 + i * 15, colSpan: 15, rowStart: 3, rowSpan: 1 })),
+          ],
+        };
+      }
+      stackCols.forEach((cStart) => {
+        cells.push({ colStart: cStart, colSpan: stackSpan, rowStart: 1, rowSpan: 1 });
+        cells.push({ colStart: cStart, colSpan: stackSpan, rowStart: 2, rowSpan: 1 });
+      });
+      for (let i = 0; i < 5; i++) {
+        cells.push({ colStart: 1 + i * 12, colSpan: 12, rowStart: 3, rowSpan: 1 });
+      }
+      return { cols: 60, rows: 3, orientation, cells };
+    }
+    return buildBalancedRowsLayout(12, orientation, orientation === 'portrait' ? [3, 3, 3, 3] : [4, 4, 4]);
+  }
+
+  return buildBalancedRowsLayout(totalSlots, orientation);
+}
+
 export interface PhotoProofSlot {
   src: string;
   zoom: number;
@@ -228,6 +580,8 @@ function clipClockShapeOnCanvas(
  */
 export async function renderFramedPhotoProof(options: {
   slots: PhotoProofSlot[];
+  productTitle?: string;
+  totalSlots?: number;
   isClock?: boolean;
   clockShape?: ClockShapeType;
   collageLayout?: 'grid' | 'mosaic' | 'polaroid';
@@ -280,29 +634,26 @@ export async function renderFramedPhotoProof(options: {
       return canvas.toDataURL('image/jpeg', 0.8);
     }
 
-    // Multi-slot grid layout
+    // Multi-slot grid layout matching exact product collage geometry
     const gap = Math.max(4, (options.collageGap ?? 4) * 2);
-    const cols = filled.length <= 4 ? 2 : filled.length <= 9 ? 3 : 4;
-    const hasMosaicSpan = options.collageLayout === 'mosaic' && filled.length % 2 === 1;
-    const totalCells = hasMosaicSpan ? filled.length + 1 : filled.length;
-    const rows = Math.ceil(totalCells / cols);
-    const cellW = (width - gap * (cols + 1)) / cols;
-    const cellH = (height - gap * (rows + 1)) / rows;
+    const layout = getProductCollageLayout(
+      options.productTitle,
+      Math.max(filled.length, options.totalSlots || filled.length)
+    );
+    const cellW = (width - gap * (layout.cols + 1)) / layout.cols;
+    const cellH = (height - gap * (layout.rows + 1)) / layout.rows;
 
     const loadedImgs = await Promise.all(filled.map((s) => loadImageForCanvas(s.src)));
-    let cursor = 0;
 
     for (let i = 0; i < filled.length; i++) {
       const slot = filled[i];
       const img = loadedImgs[i];
-      const spanTwo = hasMosaicSpan && i === 0;
-      const col = cursor % cols;
-      const row = Math.floor(cursor / cols);
-      const dx = gap + col * (cellW + gap);
-      const dy = gap + row * (cellH + gap);
-      const dw = spanTwo && col + 1 < cols ? cellW * 2 + gap : cellW;
-      const dh = cellH;
-      cursor += spanTwo && col + 1 < cols ? 2 : 1;
+      const cell = layout.cells[i];
+      if (!cell) continue;
+      const dx = gap + (cell.colStart - 1) * (cellW + gap);
+      const dy = gap + (cell.rowStart - 1) * (cellH + gap);
+      const dw = cell.colSpan * cellW + (cell.colSpan - 1) * gap;
+      const dh = cell.rowSpan * cellH + (cell.rowSpan - 1) * gap;
 
       if (img) {
         drawCoverWithTransform(ctx, img, dx, dy, dw, dh, slot.zoom, slot.pan);

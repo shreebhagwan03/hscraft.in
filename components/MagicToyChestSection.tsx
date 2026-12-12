@@ -152,15 +152,11 @@ export const MagicToyChestSection: React.FC = () => {
       } catch {}
     }
 
-    // Intercept and prevent wheel / trackpad scrolling
+    // Intercept and prevent wheel / trackpad scrolling cleanly without shaking viewport
     const preventScroll = (e: Event) => {
       if (isScrollLockedRef.current) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        const targetY = lockedScrollYRef.current;
-        if (targetY > 0 && Math.abs(window.scrollY - targetY) > 30) {
-          window.scrollTo(0, targetY);
-        }
       }
     };
 

@@ -3,7 +3,16 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, Unsubscribe } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { CATEGORIES, Product, ProductCategory } from '@/lib/products-data';
+import {
+  CATEGORIES,
+  DEFAULT_FRAME_SIZES,
+  Product,
+  ProductCategory,
+  ProductSizeOption,
+} from '@/lib/products-data';
+
+export type { ProductSizeOption };
+export { DEFAULT_FRAME_SIZES };
 
 export interface StorefrontProduct extends Product {
   inStock?: boolean;
@@ -14,6 +23,7 @@ export interface StorefrontProduct extends Product {
   productUrl?: string;
   sourcePage?: string;
   notes?: string;
+  sizes?: ProductSizeOption[];
 }
 
 export interface StoreSettings {
@@ -22,10 +32,11 @@ export interface StoreSettings {
   expressDispatchHours: number;
   freeShippingAbove: number;
   cashbackPercent: number;
+  frameSizes: ProductSizeOption[];
 }
 
 const CATALOG_CACHE_KEY = 'hscraft_store_catalog_cache_v2';
-const SETTINGS_CACHE_KEY = 'hscraft_store_settings_cache_v1';
+const SETTINGS_CACHE_KEY = 'hscraft_store_settings_cache_v2';
 
 function sanitizeBrandText(value: unknown, replacement = 'HSCraft'): string {
   return String(value ?? '')
@@ -46,12 +57,29 @@ function sanitizeOptionalUrl(value: unknown): string {
   return /omgs/i.test(s) ? '' : s;
 }
 
+function normalizeSizesList(raw: unknown): ProductSizeOption[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item, idx) => {
+      if (!item || typeof item !== 'object') return null;
+      const obj = item as Record<string, unknown>;
+      const label = sanitizeBrandText(obj.label || obj.name || '', '');
+      if (!label) return null;
+      const dimensions = sanitizeBrandText(obj.dimensions || '', '');
+      const id = String(obj.id || `size-${idx}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`).trim();
+      const extraPrice = Math.max(0, Number(obj.extraPrice) || 0);
+      return { id, label, dimensions, extraPrice };
+    })
+    .filter((x): x is ProductSizeOption => Boolean(x));
+}
+
 const DEFAULT_SETTINGS: StoreSettings = {
   storeName: 'HSCRAFT',
   announcementText: 'Complimentary Handcrafted Gift Packaging & Fast Pan-India Delivery',
   expressDispatchHours: 24,
   freeShippingAbove: 999,
   cashbackPercent: 10,
+  frameSizes: DEFAULT_FRAME_SIZES,
 };
 
 interface CatalogContextValue {
@@ -165,6 +193,7 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     productUrl: sanitizeOptionalUrl(data.productUrl),
                     sourcePage: sanitizeOptionalUrl(data.sourcePage),
                     notes: data.notes ? sanitizeBrandText(data.notes) : '',
+                    sizes: normalizeSizesList(data.sizes),
                   };
                 });
                 productsByCategory.set(catId, items);
@@ -192,12 +221,14 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<StoreSettings>;
+          const parsedSizes = normalizeSizesList(data.frameSizes);
           const nextSettings: StoreSettings = {
             storeName: data.storeName || DEFAULT_SETTINGS.storeName,
             announcementText: data.announcementText || DEFAULT_SETTINGS.announcementText,
             expressDispatchHours: Number(data.expressDispatchHours) || DEFAULT_SETTINGS.expressDispatchHours,
             freeShippingAbove: Number(data.freeShippingAbove) || DEFAULT_SETTINGS.freeShippingAbove,
             cashbackPercent: Number(data.cashbackPercent) || DEFAULT_SETTINGS.cashbackPercent,
+            frameSizes: parsedSizes.length > 0 ? parsedSizes : DEFAULT_FRAME_SIZES,
           };
           setSettings(nextSettings);
           try {
