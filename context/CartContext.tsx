@@ -14,6 +14,14 @@ export interface CartItem {
     image: string;
     framedImage?: string;
     originalPhotos?: string[];
+    designId?: string;
+    templateId?: string;
+    templateVersion?: number;
+    previewUrl?: string;
+    frontArtworkUrl?: string;
+    backArtworkUrl?: string;
+    customTextSummary?: string;
+    exportStatus?: 'pending' | 'ready' | 'failed';
     quantity: number;
 }
 

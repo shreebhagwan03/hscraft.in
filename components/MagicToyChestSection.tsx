@@ -9,6 +9,7 @@ import { sounds } from '@/lib/audio';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
 import { Quick3DModal, Quick3DProduct } from '@/components/Quick3DModal';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import {
   Sparkles,
   ShoppingBag,
@@ -46,6 +47,7 @@ export interface ToyProduct {
   tagNo: string;
   title: string;
   category: string;
+  categorySlug?: string;
   toyType: string;
   specs: string;
   description: string;
@@ -63,7 +65,7 @@ const TOY_ACCENTS = ['#f59e0b', '#0ea5e9', '#ef4444', '#ec4899', '#10b981', '#63
 export const EIGHT_TOYS: ToyProduct[] = [];
 
 export const MagicToyChestSection: React.FC = () => {
-  const { addToCart, toggleWishlist, isWishlisted } = useCart();
+  const { addToCart, toggleWishlist, isWishlisted, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   const { products: firestoreProducts } = useCatalog();
   const toyProducts: ToyProduct[] = React.useMemo(() => {
     const dedicatedToys = firestoreProducts.filter((p) => {
@@ -91,6 +93,7 @@ export const MagicToyChestSection: React.FC = () => {
         tagNo: `TOY 0${idx + 1}`,
         title: p.title,
         category: p.categoryName || p.category,
+        categorySlug: p.category,
         toyType: p.categoryName || p.category,
         specs: p.specs,
         description: p.description,
@@ -703,7 +706,18 @@ export const MagicToyChestSection: React.FC = () => {
                               }}
                               style={{ borderColor: toy.accentColor }}
                             >
-                              <img src={toy.image} alt={toy.title} />
+                              <ProductCustomPreview
+                                product={{
+                                  id: toy.id,
+                                  title: toy.title,
+                                  category: toy.categorySlug || toy.category,
+                                  image: toy.image,
+                                }}
+                                customPhoto={customPhoto}
+                                customPhotos={customPhotos}
+                                photoZoom={photoZoom}
+                                photoPan={photoPan}
+                              />
                               <span className="toy-blast-flyer-tag" style={{ background: toy.accentColor }}>
                                 {toy.tagNo}
                               </span>
@@ -802,10 +816,18 @@ export const MagicToyChestSection: React.FC = () => {
 
                     {/* Large 200px Flush Product Image */}
                     <div className="toy-card-img-stage">
-                      <img
-                        src={toy.image}
-                        alt={toy.title}
-                        className="toy-card-img"
+                      <ProductCustomPreview
+                        product={{
+                          id: toy.id,
+                          title: toy.title,
+                          category: toy.categorySlug || toy.category,
+                          image: toy.image,
+                        }}
+                        customPhoto={customPhoto}
+                        customPhotos={customPhotos}
+                        photoZoom={photoZoom}
+                        photoPan={photoPan}
+                        imgClassName="toy-card-img"
                         loading="lazy"
                       />
                     </div>

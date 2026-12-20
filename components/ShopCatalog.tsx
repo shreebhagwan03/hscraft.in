@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import { sounds } from '@/lib/audio';
 import {
   Sparkles,
@@ -30,7 +31,7 @@ interface ProductItem {
 
 export const ShopCatalog: React.FC<{ onCustomizeFrame: () => void }> = ({ onCustomizeFrame }) => {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWishlisted } = useCart();
+  const { addToCart, toggleWishlist, isWishlisted, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   const { products } = useCatalog();
 
   return (
@@ -82,7 +83,14 @@ export const ShopCatalog: React.FC<{ onCustomizeFrame: () => void }> = ({ onCust
                 className="product-image-container"
                 onClick={() => sounds.playPop(480)}
               >
-                <img src={p.image} alt={p.title} className="product-real-img" />
+                <ProductCustomPreview
+                  product={{ id: p.id, title: p.title, category: p.category, image: p.image }}
+                  customPhoto={customPhoto}
+                  customPhotos={customPhotos}
+                  photoZoom={photoZoom}
+                  photoPan={photoPan}
+                  imgClassName="product-real-img"
+                />
               </Link>
 
               {/* Card Content */}

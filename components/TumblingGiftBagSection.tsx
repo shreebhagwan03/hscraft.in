@@ -7,6 +7,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import { sounds } from '@/lib/audio';
 import {
   Gift,
@@ -66,6 +67,7 @@ export interface BagProduct {
   id: string;
   title: string;
   category: string;
+  categorySlug?: string;
   price: number;
   originalPrice: number;
   image: string;
@@ -139,7 +141,7 @@ export const TumblingGiftBagSection: React.FC = () => {
   // 3D Mouse Tilt for Closed Chest
   const [mouseTilt, setMouseTilt] = useState({ x: 0, y: 0 });
 
-  const { addToCart } = useCart();
+  const { addToCart, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   const { products: firestoreProducts } = useCatalog();
   const bagProducts: BagProduct[] = React.useMemo(() => {
     const giftOnly = firestoreProducts
@@ -154,6 +156,7 @@ export const TumblingGiftBagSection: React.FC = () => {
       id: p.id,
       title: p.title,
       category: p.categoryName || p.category,
+      categorySlug: p.category,
       price: p.price,
       originalPrice: p.originalPrice,
       image: p.image,
@@ -989,10 +992,18 @@ export const TumblingGiftBagSection: React.FC = () => {
                     }}
                     title="Click to view full PDP page"
                   >
-                    <img
-                      src={prod.image}
-                      alt={prod.title}
-                      style={{
+                    <ProductCustomPreview
+                      product={{
+                        id: prod.id,
+                        title: prod.title,
+                        category: prod.categorySlug || prod.category,
+                        image: prod.image,
+                      }}
+                      customPhoto={customPhoto}
+                      customPhotos={customPhotos}
+                      photoZoom={photoZoom}
+                      photoPan={photoPan}
+                      imgStyle={{
                         width: '100%',
                         height: '100%',
                         objectFit: 'contain',

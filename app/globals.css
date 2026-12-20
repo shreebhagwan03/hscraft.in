@@ -10638,12 +10638,14 @@ body {
 }
 
 .magical-shop-layout {
+    width: 100%;
     max-width: 1440px;
     margin: 0 auto;
     display: flex;
-    gap: 24px;
+    gap: 20px;
     align-items: flex-start;
     position: relative;
+    box-sizing: border-box;
 }
 
 /* 1. Left Vertical Sidebar Category Bubbles - Sticky with page, internally scrollable on hover */
@@ -11999,6 +12001,8 @@ body {
     display: flex;
     flex-direction: column;
     gap: 20px;
+    min-width: 0;
+    width: 100%;
 }
 
 .trending-header-row {
@@ -12085,6 +12089,8 @@ body {
 .trending-carousel-wrapper {
     position: relative;
     width: 100%;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .product-nav-arrow {
@@ -12094,24 +12100,26 @@ body {
 /* Trending Products Track (Clean 4-Product Grid per Row) */
 .trending-products-track {
     width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    column-gap: 24px;
-    row-gap: 34px;
-    padding: 24px 4px 44px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 20px;
+    row-gap: 28px;
+    padding: 20px 4px 40px;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1220px) {
     .trending-products-track {
-        grid-template-columns: repeat(3, 1fr);
-        column-gap: 20px;
-        row-gap: 28px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 18px;
+        row-gap: 24px;
     }
 }
 
 @media (max-width: 960px) {
     .trending-products-track {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         column-gap: 14px;
         row-gap: 22px;
     }
@@ -12143,6 +12151,7 @@ body {
    ========================================================================= */
 .trending-card-wrapper {
     width: 100%;
+    min-width: 0;
     height: 356px;
     min-height: 356px;
     max-height: 356px;
@@ -12577,18 +12586,21 @@ body {
     align-items: center;
     gap: 6px;
     width: 100%;
+    min-width: 0;
     margin-top: auto;
 }
 
 .shop-btn-compact {
     flex: 1 1 0%;
+    min-width: 0;
     width: auto !important;
     height: 33px !important;
     min-height: 33px !important;
-    padding: 0 10px !important;
+    padding: 0 8px !important;
     font-size: 11px !important;
     font-weight: 700 !important;
     white-space: nowrap;
+    overflow: hidden;
     margin-top: 0 !important;
     display: inline-flex !important;
     align-items: center;
@@ -12722,6 +12734,7 @@ body {
 .custom-card-neumorphic {
     position: relative;
     width: 100%;
+    min-width: 0;
     height: 352px;
     min-height: 352px;
     max-height: 352px;
@@ -12811,6 +12824,8 @@ body {
 .stacked-info-box,
 .neu-info-box {
     flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -16767,6 +16782,7 @@ body {
     text-decoration: none;
     color: inherit;
     position: relative;
+    cursor: pointer;
 }
 
 .pdp-rec-card:hover {

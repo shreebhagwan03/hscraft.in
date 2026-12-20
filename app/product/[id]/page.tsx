@@ -9,16 +9,30 @@ import { sounds } from '@/lib/audio';
 import { Product } from '@/lib/products-data';
 import {
   isPhotoCustomizableProduct,
+  isFlatFrameCategory,
   isClockItem,
+  CUTOUT_SVG_PATHS,
   compressImageToDataUrl,
   detectPhotoGridCount,
   detectClockShape,
   getProductCollageLayout,
+  getProductPhotoOverlaySpec,
+  getStudioMockupKind,
   renderFramedPhotoProof,
   PhotoProofSlot,
 } from '@/lib/photo-utils';
+import { saveCustomerDesignToFirestore } from '@/lib/personalization-db';
+import { CustomerDesignRecord, UniversalTemplate } from '@/lib/personalization-schema';
+import { detectSmartFacePlacement } from '@/lib/ai-face-detect';
+import { UniversalCustomerEditor } from '@/components/UniversalCustomerEditor';
 import { ClockPhotoDialPreview } from '@/components/ClockPhotoDialPreview';
-import { ProductCustomPreview } from '@/components/ProductCustomPreview';
+import {
+  MockupSlotStage,
+  ProductCustomPreview,
+  PRODUCT_HEART_SVG_PATH,
+  getOverlaySurfaceOverlayStyle,
+} from '@/components/ProductCustomPreview';
+import { ProductStudioMockup } from '@/components/ProductStudioMockup';
 import {
   FrameCustomStudioPanel,
   CustomTextLayer,
@@ -82,23 +96,75 @@ export default function ProductDetailPage() {
     settings: storeSettings,
     isCatalogLoaded,
     getProductById: getLiveProductById,
+    getTemplateForProduct,
   } = useCatalog();
   const activeCatalog = firestoreProducts;
 
   const productId = Array.isArray(params?.id) ? params.id[0] : (params?.id as string);
   const product = getLiveProductById(productId) || activeCatalog[0];
+  const baseTemplate = React.useMemo(
+    () => (product ? getTemplateForProduct(product) : null),
+    [product, getTemplateForProduct]
+  );
+  const [liveCvTemplate, setLiveCvTemplate] = useState<UniversalTemplate | null>(null);
+  const activeTemplate =
+    liveCvTemplate && liveCvTemplate.productId === product?.id ? liveCvTemplate : baseTemplate;
 
-  const FRAME_CATEGORIES = new Set([
-    'acrylic-photos',
-    'aluminium-framed-acrylic',
-    'backlit-frames',
-    'canvas-prints',
-    'frames',
-  ]);
-  const isClockProduct = product ? isClockItem(product.category, product.title) : false;
-  const isFrameProduct = product ? FRAME_CATEGORIES.has(product.category) && !isClockProduct : false;
-  const canUploadPhoto = product ? isPhotoCustomizableProduct(product.category, product.title) : false;
-  const requiredGridCount = product ? detectPhotoGridCount(product.title, product.category) : 1;
+  useEffect(() => {
+    setLiveCvTemplate(null);
+    if (
+      !product ||
+      !baseTemplate ||
+      !baseTemplate.isAutoSuggested ||
+      baseTemplate.backdropMode !== 'mockup' ||
+      !baseTemplate.capabilities.supportsPhotos ||
+      !/^https?:\/\//i.test(product.image || '')
+    ) {
+      return;
+    }
+    let cancelled = false;
+    fetch('/api/analyze-mockup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        productId: product.id,
+        title: product.title,
+        category: product.category,
+        imageUrl: product.image,
+      }),
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        if (!cancelled && res?.ok && res.template?.slots?.length > 0) {
+          setLiveCvTemplate(res.template as UniversalTemplate);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.image, product?.category, product?.title, baseTemplate]);
+
+  const [showUniversalModal, setShowUniversalModal] = useState(false);
+
+  const isClockProduct = product
+    ? isClockItem(product.category, product.title) && activeTemplate?.backdropMode !== 'mockup'
+    : false;
+  const isFrameProduct = product
+    ? isFlatFrameCategory(product.category, product.title) &&
+      activeTemplate?.backdropMode !== 'mockup'
+    : false;
+  const canUploadPhoto = product
+    ? activeTemplate
+      ? Boolean(activeTemplate.capabilities.supportsPhotos)
+      : isPhotoCustomizableProduct(product.category, product.title)
+    : false;
+  const templatePhotoSlotCount = activeTemplate?.capabilities.supportsPhotos
+    ? activeTemplate.slots.length
+    : 1;
+  const requiredGridCount = product
+    ? Math.max(detectPhotoGridCount(product.title, product.category), templatePhotoSlotCount)
+    : 1;
   const isMultiGridProduct = canUploadPhoto && requiredGridCount >= 2;
   const collageOrientationClass =
     isMultiGridProduct && product
@@ -392,16 +458,25 @@ export default function ProductDetailPage() {
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      const compressed = await compressImageToDataUrl(file);
+      const faceFit = await detectSmartFacePlacement(compressed);
       if (quantity > 1) {
-        const compressed = await compressImageToDataUrl(file);
         updateActiveUnit({
           unitPhoto: compressed,
-          unitPhotoZoom: 1,
-          unitPhotoPan: { x: 0, y: 0 },
+          unitPhotoZoom: faceFit.recommendedScale,
+          unitPhotoPan: {
+            x: Math.round(faceFit.recommendedOffsetX * 100),
+            y: Math.round(faceFit.recommendedOffsetY * 100),
+          },
         });
         setGlobalCustomPhoto(compressed);
       } else {
-        await uploadGlobalPhotoFile(file);
+        setGlobalCustomPhoto(compressed);
+        setPhotoZoom(faceFit.recommendedScale);
+        setPhotoPan({
+          x: Math.round(faceFit.recommendedOffsetX * 100),
+          y: Math.round(faceFit.recommendedOffsetY * 100),
+        });
         updateActiveUnit({ unitPhoto: null });
       }
       sounds.playPop(560);
@@ -426,11 +501,15 @@ export default function ProductDetailPage() {
     const compressedList: FrameCollagePhoto[] = [];
     for (let i = 0; i < filesToProcess.length; i++) {
       const src = await compressImageToDataUrl(filesToProcess[i], 640, 0.78);
+      const faceFit = await detectSmartFacePlacement(src);
       compressedList.push({
         id: `cphoto-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
         src,
-        zoom: 1,
-        pan: { x: 0, y: 0 },
+        zoom: faceFit.recommendedScale,
+        pan: {
+          x: Math.round(faceFit.recommendedOffsetX * 100),
+          y: Math.round(faceFit.recommendedOffsetY * 100),
+        },
       });
     }
 
@@ -485,12 +564,33 @@ export default function ProductDetailPage() {
     e.target.value = '';
   };
 
+  const materializeCollageSlots = (prev: FrameCollagePhoto[]): FrameCollagePhoto[] => {
+    const syncedPool = activeUnit.unitPhoto ? [activeUnit.unitPhoto] : customPhotos;
+    const targetLen = Math.max(requiredGridCount, prev.length);
+    const out: FrameCollagePhoto[] = [];
+    for (let i = 0; i < targetLen; i++) {
+      const existing = prev[i];
+      if (existing?.src) {
+        out.push(existing);
+      } else if (syncedPool.length > 0) {
+        out.push({
+          id: `cphoto-seed-${i}-${Date.now()}`,
+          src: syncedPool[i % syncedPool.length],
+          zoom: 1,
+          pan: { x: 0, y: 0 },
+        });
+      }
+    }
+    return out;
+  };
+
   const nudgeEffectivePan = (dx: number, dy: number) => {
     sounds.playPop(460);
     if (isMultiGridProduct || collagePhotos.length >= 2) {
-      const targetIdx = Math.min(selectedGridSlotIdx, Math.max(0, collagePhotos.length - 1));
-      setCollagePhotos((prev) =>
-        prev.map((item, i) => {
+      setCollagePhotos((prev) => {
+        const seeded = materializeCollageSlots(prev);
+        const targetIdx = Math.min(selectedGridSlotIdx, Math.max(0, seeded.length - 1));
+        return seeded.map((item, i) => {
           if (i !== targetIdx || !item) return item;
           const curPan = item.pan || { x: 0, y: 0 };
           return {
@@ -500,8 +600,8 @@ export default function ProductDetailPage() {
               y: Math.max(-45, Math.min(45, curPan.y + dy)),
             },
           };
-        })
-      );
+        });
+      });
       return;
     }
 
@@ -512,24 +612,26 @@ export default function ProductDetailPage() {
   };
 
   const adjustGridSlotZoom = (slotIdx: number, deltaOrVal: number, isAbsolute = false) => {
-    setCollagePhotos((prev) =>
-      prev.map((item, i) => {
+    setCollagePhotos((prev) => {
+      const seeded = materializeCollageSlots(prev);
+      return seeded.map((item, i) => {
         if (i !== slotIdx || !item) return item;
         const next = isAbsolute ? deltaOrVal : item.zoom + deltaOrVal;
         return {
           ...item,
           zoom: Math.max(0.5, Math.min(2.5, Number(next.toFixed(2)))),
         };
-      })
-    );
+      });
+    });
   };
 
   const resetGridSlotTransform = (slotIdx: number) => {
-    setCollagePhotos((prev) =>
-      prev.map((item, i) =>
+    setCollagePhotos((prev) => {
+      const seeded = materializeCollageSlots(prev);
+      return seeded.map((item, i) =>
         i === slotIdx && item ? { ...item, zoom: 1, pan: { x: 0, y: 0 } } : item
-      )
-    );
+      );
+    });
   };
 
   const adjustEffectiveZoom = (deltaOrVal: number, isAbsolute = false) => {
@@ -708,6 +810,7 @@ export default function ProductDetailPage() {
         framedProof = await renderFramedPhotoProof({
           slots: proofSlots,
           productTitle: product.title,
+          productCategory: product.category,
           totalSlots: requiredGridCount > 1 ? requiredGridCount : proofSlots.length,
           isClock: isClockProduct,
           clockShape,
@@ -739,6 +842,77 @@ export default function ProductDetailPage() {
             cfg.customText.trim() ? ` • Name: "${cfg.customText}"` : ''
           }`;
 
+      let designId: string | undefined;
+      let frontArtworkUrl: string | undefined;
+      const exportStatus: 'ready' | 'pending' | 'failed' = proofSlots.length > 0 ? 'ready' : 'pending';
+
+      if (activeTemplate && (proofSlots.length > 0 || cfg.customText.trim() || cfg.textLayers.length > 0)) {
+        designId = `HSC-DES-${Date.now().toString(36).toUpperCase()}-${idx + 1}`;
+        const slotRecords = proofSlots.map((s, sIdx) => ({
+          slotId: activeTemplate.slots[sIdx]?.id || `slot-${sIdx + 1}`,
+          photoUrl: s.src,
+          scale: s.zoom || 1,
+          offsetX: (s.pan?.x || 0) / 100,
+          offsetY: (s.pan?.y || 0) / 100,
+          rotation: 0,
+        }));
+        const textRecords = [
+          ...(cfg.customText.trim()
+            ? [
+                {
+                  layerId: activeTemplate.textLayers[0]?.id || 'text-1',
+                  text: cfg.customText.trim(),
+                },
+              ]
+            : []),
+          ...cfg.textLayers.map((tl, tlIdx) => ({
+            layerId: activeTemplate.textLayers[tlIdx + 1]?.id || `extra-${tlIdx}`,
+            text: tl.text,
+          })),
+        ];
+
+        if (proofSlots.length > 0) {
+          try {
+            const exportRes = await fetch('/api/export-artwork', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                template: activeTemplate,
+                slots: slotRecords,
+                textStates: textRecords,
+                outputFormat: activeTemplate.transparentBackground ? 'png' : 'jpeg',
+                side: 'front',
+              }),
+            });
+            const exportData = await exportRes.json();
+            if (exportData?.ok && exportData.artworkDataUrl) {
+              frontArtworkUrl = exportData.artworkDataUrl;
+            }
+          } catch {}
+        }
+
+        const designDoc: CustomerDesignRecord = {
+          designId,
+          productId: product.id,
+          productTitle: product.title,
+          categoryId: product.category,
+          templateId: activeTemplate.id,
+          templateVersion: activeTemplate.version,
+          variantLabel,
+          slots: slotRecords,
+          textStates: textRecords,
+          previewUrl: framedProof || originalPhotos[0] || product.image,
+          frontArtworkUrl,
+          exportStatus,
+          approvalStatus: 'pending',
+          productionStatus: 'queued',
+          instructions: cfg.customText.trim() || extraLayerSummary || undefined,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        saveCustomerDesignToFirestore(designDoc).catch(() => {});
+      }
+
       addToCart({
         id:
           quantity > 1
@@ -755,6 +929,13 @@ export default function ProductDetailPage() {
         image: framedProof || originalPhotos[0] || product.image,
         framedImage: framedProof || undefined,
         originalPhotos: originalPhotos.length > 0 ? originalPhotos : undefined,
+        designId,
+        templateId: activeTemplate?.id,
+        templateVersion: activeTemplate?.version,
+        previewUrl: framedProof || originalPhotos[0] || product.image,
+        frontArtworkUrl,
+        customTextSummary: cfg.customText.trim() || extraLayerSummary || undefined,
+        exportStatus,
         quantity: 1,
       });
     }
@@ -1067,6 +1248,10 @@ export default function ProductDetailPage() {
                                         key={cPhoto?.id || `slot-${cIdx}-${slotSrc ? 'filled' : 'empty'}`}
                                         onClick={(e) => {
                                           e.stopPropagation();
+                                          if (slotDragRef.current.moved) {
+                                            slotDragRef.current.moved = false;
+                                            return;
+                                          }
                                           if (!slotSrc) {
                                             openGridSlotPicker(cIdx);
                                           } else if (!cPhoto?.src && isSlotSelected) {
@@ -1077,7 +1262,7 @@ export default function ProductDetailPage() {
                                           }
                                         }}
                                         onPointerDown={(e) => {
-                                          if (!cPhoto?.src) return;
+                                          if (!slotSrc) return;
                                           e.stopPropagation();
                                           setSelectedGridSlotIdx(cIdx);
                                           setPanningSlotIdx(cIdx);
@@ -1094,7 +1279,7 @@ export default function ProductDetailPage() {
                                           } catch {}
                                         }}
                                         onPointerMove={(e) => {
-                                          if (panningSlotIdx !== cIdx || !cPhoto?.src) return;
+                                          if (panningSlotIdx !== cIdx || !slotSrc) return;
                                           const rect = e.currentTarget.getBoundingClientRect();
                                           if (!rect.width || !rect.height) return;
                                           const dx = ((e.clientX - slotDragRef.current.startX) / rect.width) * 100;
@@ -1104,11 +1289,12 @@ export default function ProductDetailPage() {
                                           }
                                           const nx = Math.max(-45, Math.min(45, Math.round(slotDragRef.current.origX + dx)));
                                           const ny = Math.max(-45, Math.min(45, Math.round(slotDragRef.current.origY + dy)));
-                                          setCollagePhotos((prev) =>
-                                            prev.map((it, i) =>
+                                          setCollagePhotos((prev) => {
+                                            const seeded = materializeCollageSlots(prev);
+                                            return seeded.map((it, i) =>
                                               i === cIdx ? { ...it, pan: { x: nx, y: ny } } : it
-                                            )
-                                          );
+                                            );
+                                          });
                                         }}
                                         onPointerUp={(e) => {
                                           if (panningSlotIdx === cIdx) {
@@ -1132,8 +1318,8 @@ export default function ProductDetailPage() {
                                               ? '2px solid #b45309'
                                               : '1px solid rgba(180,140,54,0.25)'
                                             : '1px dashed rgba(180, 140, 54, 0.45)',
-                                          cursor: cPhoto?.src ? (panningSlotIdx === cIdx ? 'grabbing' : 'grab') : 'pointer',
-                                          touchAction: cPhoto?.src ? 'none' : 'auto',
+                                          cursor: slotSrc ? (panningSlotIdx === cIdx ? 'grabbing' : 'grab') : 'pointer',
+                                          touchAction: slotSrc ? 'none' : 'auto',
                                           display: 'flex',
                                           alignItems: 'center',
                                           justifyContent: 'center',
@@ -1332,73 +1518,593 @@ export default function ProductDetailPage() {
                 </div>
               </div>
             ) : (
-              /* Clean Product Image Stage (No Outer Card, Only Product Image) */
+              /* Clean Product Image Stage (Auto-fits uploaded photos onto Keychains, Stands, Magnets, Tags, Phone Covers, Mugs, Albums & Clocks) */
               <div
                 className="pdp-v2-room-canvas pdp-clean-product-stage"
                 onClick={() => {
-                  if (canUploadPhoto && !effectiveCustomPhoto) {
+                  if (!canUploadPhoto) return;
+                  if (isMultiGridProduct) {
+                    const synced = activeUnit.unitPhoto ? [activeUnit.unitPhoto] : customPhotos;
+                    const hasMulti = collagePhotos.some((c) => Boolean(c?.src)) || synced.length > 0;
+                    if (!hasMulti) openGridSlotPicker(null);
+                  } else if (!effectiveCustomPhoto) {
                     singleUploadInputRef.current?.click();
                   }
                 }}
-                style={{ cursor: canUploadPhoto && !effectiveCustomPhoto ? 'pointer' : undefined }}
+                style={{
+                  cursor:
+                    canUploadPhoto && (!isMultiGridProduct ? !effectiveCustomPhoto : false)
+                      ? 'pointer'
+                      : undefined,
+                }}
                 title={canUploadPhoto && !effectiveCustomPhoto ? 'Click to upload your photo' : undefined}
               >
+                {(() => {
+                  const studioKind = canUploadPhoto
+                    ? getStudioMockupKind(product.category, product.title)
+                    : null;
+                  const syncedPhotos = activeUnit.unitPhoto ? [activeUnit.unitPhoto] : customPhotos;
+                  const collageSources = collagePhotos.map((c) => c?.src).filter(Boolean) as string[];
+                  const studioPhotos = isMultiGridProduct
+                    ? collageSources.length > 0
+                      ? collageSources
+                      : syncedPhotos
+                    : syncedPhotos.length > 0
+                    ? syncedPhotos
+                    : effectiveCustomPhoto
+                    ? [effectiveCustomPhoto]
+                    : [];
 
-                {isClockProduct && effectiveCustomPhoto ? (
-                  <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>
-                    <ClockPhotoDialPreview
-                      titleOrId={`${product.id} ${product.title}`}
-                      photoSrc={effectiveCustomPhoto}
-                      zoom={effectiveZoom}
-                      pan={effectivePan}
-                      onPointerDown={handlePhotoPointerDown}
-                      onPointerMove={handlePhotoPointerMove}
-                      onPointerUp={handlePhotoPointerUp}
-                      isDragging={isPanningPhoto}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    onPointerDown={effectiveCustomPhoto ? handlePhotoPointerDown : undefined}
-                    onPointerMove={effectiveCustomPhoto ? handlePhotoPointerMove : undefined}
-                    onPointerUp={effectiveCustomPhoto ? handlePhotoPointerUp : undefined}
-                    onPointerCancel={effectiveCustomPhoto ? handlePhotoPointerUp : undefined}
-                    style={{
-                      position: 'relative',
-                      zIndex: 2,
-                      width: '100%',
-                      height: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      overflow: 'hidden',
-                      cursor: effectiveCustomPhoto
-                        ? isPanningPhoto
-                          ? 'grabbing'
-                          : 'grab'
-                        : canUploadPhoto
-                        ? 'pointer'
-                        : 'default',
-                      touchAction: effectiveCustomPhoto ? 'none' : 'auto',
-                    }}
-                  >
-                    <img
-                      src={effectiveCustomPhoto && canUploadPhoto ? effectiveCustomPhoto : product.image}
-                      alt={product.title}
-                      className="pdp-clean-product-img"
-                      draggable={false}
-                      referrerPolicy="no-referrer"
-                      style={
-                        effectiveCustomPhoto && canUploadPhoto
-                          ? {
-                              transform: `translate(${effectivePan.x}%, ${effectivePan.y}%) scale(${effectiveZoom})`,
-                              transition: isPanningPhoto ? 'none' : 'transform 0.14s ease-out',
-                            }
-                          : undefined
+                  const multiSlotHandlers = isMultiGridProduct
+                    ? {
+                        slotTransforms: Array.from({ length: requiredGridCount }, (_, i) => ({
+                          zoom: collagePhotos[i]?.zoom || 1,
+                          pan: collagePhotos[i]?.pan || { x: 0, y: 0 },
+                        })),
+                        selectedSlotIdx: selectedGridSlotIdx,
+                        panningSlotIdx,
+                        onSlotClick: (cIdx: number, e: React.MouseEvent<HTMLDivElement>) => {
+                          e.stopPropagation();
+                          if (slotDragRef.current.moved) {
+                            slotDragRef.current.moved = false;
+                            return;
+                          }
+                          const hasOwn = Boolean(collagePhotos[cIdx]?.src);
+                          if (!hasOwn && selectedGridSlotIdx === cIdx) {
+                            openGridSlotPicker(cIdx);
+                          } else {
+                            sounds.playPop(500);
+                            setSelectedGridSlotIdx(cIdx);
+                          }
+                        },
+                        onSlotPointerDown: (cIdx: number, e: React.PointerEvent<HTMLDivElement>) => {
+                          e.stopPropagation();
+                          const slotPan = collagePhotos[cIdx]?.pan || { x: 0, y: 0 };
+                          setSelectedGridSlotIdx(cIdx);
+                          setPanningSlotIdx(cIdx);
+                          slotDragRef.current = {
+                            idx: cIdx,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            origX: slotPan.x,
+                            origY: slotPan.y,
+                            moved: false,
+                          };
+                          try {
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          } catch {}
+                        },
+                        onSlotPointerMove: (cIdx: number, e: React.PointerEvent<HTMLDivElement>) => {
+                          if (panningSlotIdx !== cIdx) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          if (!rect.width || !rect.height) return;
+                          const dx = ((e.clientX - slotDragRef.current.startX) / rect.width) * 100;
+                          const dy = ((e.clientY - slotDragRef.current.startY) / rect.height) * 100;
+                          if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) {
+                            slotDragRef.current.moved = true;
+                          }
+                          const nx = Math.max(-45, Math.min(45, Math.round(slotDragRef.current.origX + dx)));
+                          const ny = Math.max(-45, Math.min(45, Math.round(slotDragRef.current.origY + dy)));
+                          setCollagePhotos((prev) => {
+                            const seeded = materializeCollageSlots(prev);
+                            return seeded.map((it, i) =>
+                              i === cIdx ? { ...it, pan: { x: nx, y: ny } } : it
+                            );
+                          });
+                        },
+                        onSlotPointerUp: (cIdx: number, e: React.PointerEvent<HTMLDivElement>) => {
+                          if (panningSlotIdx === cIdx) {
+                            setPanningSlotIdx(null);
+                            try {
+                              e.currentTarget.releasePointerCapture(e.pointerId);
+                            } catch {}
+                          }
+                        },
+                        onSlotChangeClick: (cIdx: number, e: React.MouseEvent<HTMLButtonElement>) => {
+                          e.stopPropagation();
+                          openGridSlotPicker(cIdx);
+                        },
                       }
-                    />
-                  </div>
-                )}
+                    : {};
+
+                  if (isClockProduct && studioPhotos.length > 0) {
+                    const resolvedClockPhotos = isMultiGridProduct
+                      ? Array.from({ length: requiredGridCount }, (_, i) =>
+                          collagePhotos[i]?.src || studioPhotos[i % studioPhotos.length]
+                        )
+                      : studioPhotos;
+                    return (
+                      <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>
+                        <ClockPhotoDialPreview
+                          titleOrId={`${product.id} ${product.title}`}
+                          photoSrc={resolvedClockPhotos[0]}
+                          photos={resolvedClockPhotos}
+                          zoom={effectiveZoom}
+                          pan={effectivePan}
+                          onPointerDown={!isMultiGridProduct ? handlePhotoPointerDown : undefined}
+                          onPointerMove={!isMultiGridProduct ? handlePhotoPointerMove : undefined}
+                          onPointerUp={!isMultiGridProduct ? handlePhotoPointerUp : undefined}
+                          isDragging={isPanningPhoto}
+                          {...multiSlotHandlers}
+                        />
+                      </div>
+                    );
+                  }
+
+                  if (
+                    canUploadPhoto &&
+                    activeTemplate &&
+                    activeTemplate.slots.length > 0 &&
+                    studioPhotos.length > 0
+                  ) {
+                    const slotCount = activeTemplate.slots.length;
+                    const resolvedStagePhotos =
+                      slotCount > 1
+                        ? Array.from(
+                            { length: slotCount },
+                            (_, i) => collagePhotos[i]?.src || studioPhotos[i % studioPhotos.length]
+                          )
+                        : studioPhotos;
+                    return (
+                      <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>
+                        <MockupSlotStage
+                          product={product}
+                          slots={activeTemplate.slots}
+                          photos={resolvedStagePhotos}
+                          zoom={effectiveZoom}
+                          pan={effectivePan}
+                          compact={false}
+                          onPointerDown={slotCount <= 1 ? handlePhotoPointerDown : undefined}
+                          onPointerMove={slotCount <= 1 ? handlePhotoPointerMove : undefined}
+                          onPointerUp={slotCount <= 1 ? handlePhotoPointerUp : undefined}
+                          {...(slotCount > 1 ? multiSlotHandlers : {})}
+                        />
+                      </div>
+                    );
+                  }
+
+                  if (studioKind && studioPhotos.length > 0) {
+                    const resolvedStudioPhotos = isMultiGridProduct
+                      ? Array.from({ length: requiredGridCount }, (_, i) =>
+                          collagePhotos[i]?.src || studioPhotos[i % studioPhotos.length]
+                        )
+                      : studioPhotos;
+                    return (
+                      <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>
+                        <ProductStudioMockup
+                          kind={studioKind}
+                          productId={product.id}
+                          title={product.title}
+                          category={product.category}
+                          photos={resolvedStudioPhotos}
+                          zoom={effectiveZoom}
+                          pan={effectivePan}
+                          onPointerDown={!isMultiGridProduct ? handlePhotoPointerDown : undefined}
+                          onPointerMove={!isMultiGridProduct ? handlePhotoPointerMove : undefined}
+                          onPointerUp={!isMultiGridProduct ? handlePhotoPointerUp : undefined}
+                          isDragging={isPanningPhoto}
+                          {...multiSlotHandlers}
+                        />
+                      </div>
+                    );
+                  }
+
+                  const overlaySpec = canUploadPhoto
+                    ? getProductPhotoOverlaySpec(product.category, product.title)
+                    : null;
+                  const hasAnyMultiPhoto =
+                    isMultiGridProduct &&
+                    (collagePhotos.some((c) => Boolean(c?.src)) || syncedPhotos.length > 0);
+                  const showSingleOverlay =
+                    Boolean(overlaySpec?.useOverlay) && !isMultiGridProduct && Boolean(effectiveCustomPhoto);
+                  const showMultiOverlay = Boolean(overlaySpec?.useOverlay) && isMultiGridProduct;
+                  const useSvgCutout =
+                    showSingleOverlay &&
+                    overlaySpec &&
+                    (overlaySpec.svgHeart ||
+                      [
+                        '4-leaf',
+                        'drop',
+                        'balloon',
+                        'bean',
+                        'cloud',
+                        'starburst',
+                        'octagon',
+                        'pentagon',
+                        'hexagon',
+                        'diamond',
+                        'triangle',
+                        'arch',
+                      ].includes(overlaySpec.cutoutShape));
+                  const svgCutPath =
+                    (overlaySpec && CUTOUT_SVG_PATHS[overlaySpec.cutoutShape]) || PRODUCT_HEART_SVG_PATH;
+
+                  if (!overlaySpec || (!overlaySpec.useOverlay && !isMultiGridProduct)) {
+                    return (
+                      <div
+                        onPointerDown={effectiveCustomPhoto ? handlePhotoPointerDown : undefined}
+                        onPointerMove={effectiveCustomPhoto ? handlePhotoPointerMove : undefined}
+                        onPointerUp={effectiveCustomPhoto ? handlePhotoPointerUp : undefined}
+                        onPointerCancel={effectiveCustomPhoto ? handlePhotoPointerUp : undefined}
+                        style={{
+                          position: 'relative',
+                          zIndex: 2,
+                          width: '100%',
+                          height: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          overflow: 'hidden',
+                          cursor: effectiveCustomPhoto
+                            ? isPanningPhoto
+                              ? 'grabbing'
+                              : 'grab'
+                            : canUploadPhoto
+                            ? 'pointer'
+                            : 'default',
+                          touchAction: effectiveCustomPhoto ? 'none' : 'auto',
+                        }}
+                      >
+                        <img
+                          src={effectiveCustomPhoto && canUploadPhoto ? effectiveCustomPhoto : product.image}
+                          alt={product.title}
+                          className="pdp-clean-product-img"
+                          draggable={false}
+                          referrerPolicy="no-referrer"
+                          style={
+                            effectiveCustomPhoto && canUploadPhoto
+                              ? {
+                                  transform: `translate(${effectivePan.x}%, ${effectivePan.y}%) scale(${effectiveZoom})`,
+                                  transition: isPanningPhoto ? 'none' : 'transform 0.14s ease-out',
+                                }
+                              : undefined
+                          }
+                        />
+                      </div>
+                    );
+                  }
+
+                  const layoutSpec = isMultiGridProduct
+                    ? getProductCollageLayout(product.title, requiredGridCount)
+                    : null;
+
+                  return (
+                    <div
+                      style={{
+                        position: 'relative',
+                        zIndex: 2,
+                        width: '100%',
+                        height: '100%',
+                        containerType: 'size',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: 'min(100cqw, 100cqh)',
+                          height: 'min(100cqw, 100cqh)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <img
+                          src={product.image}
+                          alt={product.title}
+                          className="pdp-clean-product-img"
+                          draggable={false}
+                          referrerPolicy="no-referrer"
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'contain',
+                            cursor: canUploadPhoto && !effectiveCustomPhoto && !isMultiGridProduct ? 'pointer' : undefined,
+                          }}
+                        />
+
+                        {(showSingleOverlay || showMultiOverlay) && overlaySpec && (
+                          <div
+                            onClick={(e) => {
+                              if (isMultiGridProduct && !hasAnyMultiPhoto) {
+                                e.stopPropagation();
+                                openGridSlotPicker(null);
+                              }
+                            }}
+                            style={{
+                              position: 'absolute',
+                              top: `${overlaySpec.box.top}%`,
+                              left: `${overlaySpec.box.left}%`,
+                              width: `${overlaySpec.box.width}%`,
+                              height: `${overlaySpec.box.height}%`,
+                              zIndex: 3,
+                              filter:
+                                showSingleOverlay || hasAnyMultiPhoto
+                                  ? 'drop-shadow(0 10px 22px rgba(28, 25, 23, 0.28))'
+                                  : undefined,
+                            }}
+                          >
+                            {useSvgCutout && effectiveCustomPhoto ? (
+                              <div
+                                onPointerDown={handlePhotoPointerDown}
+                                onPointerMove={handlePhotoPointerMove}
+                                onPointerUp={handlePhotoPointerUp}
+                                onPointerCancel={handlePhotoPointerUp}
+                                style={{
+                                  width: '100%',
+                                  height: '100%',
+                                  cursor: isPanningPhoto ? 'grabbing' : 'grab',
+                                  touchAction: 'none',
+                                }}
+                                title="Drag photo to adjust position"
+                              >
+                                <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', display: 'block' }}>
+                                  <defs>
+                                    <clipPath id="pdp-clean-cutout-clip">
+                                      <path d={svgCutPath} />
+                                    </clipPath>
+                                  </defs>
+                                  <g clipPath="url(#pdp-clean-cutout-clip)">
+                                    <image
+                                      href={effectiveCustomPhoto}
+                                      x={effectivePan.x * 0.5}
+                                      y={effectivePan.y * 0.5}
+                                      width="100"
+                                      height="100"
+                                      preserveAspectRatio="xMidYMid slice"
+                                      style={{
+                                        transformOrigin: '50px 50px',
+                                        transform: `scale(${effectiveZoom})`,
+                                      }}
+                                    />
+                                    <rect x="0" y="0" width="100" height="100" fill="rgba(255,255,255,0.06)" />
+                                  </g>
+                                  <path
+                                    d={svgCutPath}
+                                    fill="none"
+                                    stroke="rgba(255,255,255,0.9)"
+                                    strokeWidth="2.5"
+                                  />
+                                </svg>
+                              </div>
+                            ) : showSingleOverlay && effectiveCustomPhoto ? (
+                              <div
+                                onPointerDown={handlePhotoPointerDown}
+                                onPointerMove={handlePhotoPointerMove}
+                                onPointerUp={handlePhotoPointerUp}
+                                onPointerCancel={handlePhotoPointerUp}
+                                style={{
+                                  position: 'relative',
+                                  width: '100%',
+                                  height: '100%',
+                                  overflow: 'hidden',
+                                  borderRadius: overlaySpec.borderRadius,
+                                  clipPath: overlaySpec.clipPath,
+                                  background: '#ffffff',
+                                  cursor: isPanningPhoto ? 'grabbing' : 'grab',
+                                  touchAction: 'none',
+                                }}
+                                title="Drag photo to adjust position"
+                              >
+                                <img
+                                  src={effectiveCustomPhoto}
+                                  alt={product.title}
+                                  draggable={false}
+                                  style={{
+                                    width: '100%',
+                                    height: '100%',
+                                    objectFit: 'cover',
+                                    display: 'block',
+                                    transform: `translate(${effectivePan.x}%, ${effectivePan.y}%) scale(${effectiveZoom})`,
+                                    transition: isPanningPhoto ? 'none' : 'transform 0.14s ease-out',
+                                  }}
+                                />
+                                <div
+                                  style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    pointerEvents: 'none',
+                                    borderRadius: overlaySpec.borderRadius,
+                                    clipPath: overlaySpec.clipPath,
+                                    ...getOverlaySurfaceOverlayStyle(overlaySpec.surfaceStyle),
+                                  }}
+                                />
+                              </div>
+                            ) : isMultiGridProduct && layoutSpec ? (
+                              <div
+                                style={{
+                                  position: 'relative',
+                                  width: '100%',
+                                  height: '100%',
+                                  overflow: 'hidden',
+                                  borderRadius: overlaySpec.borderRadius,
+                                  clipPath: overlaySpec.clipPath,
+                                  background: hasAnyMultiPhoto ? '#ffffff' : 'transparent',
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(${layoutSpec.cols}, minmax(0, 1fr))`,
+                                  gridTemplateRows: `repeat(${layoutSpec.rows}, minmax(0, 1fr))`,
+                                  gap: hasAnyMultiPhoto ? `${collageGap}px` : '4px',
+                                  padding: hasAnyMultiPhoto ? `${collageGap}px` : '2px',
+                                  boxSizing: 'border-box',
+                                }}
+                              >
+                                {layoutSpec.cells.map((cell, cIdx) => {
+                                  const cPhoto = collagePhotos[cIdx];
+                                  const repeatedFallbackSrc =
+                                    !cPhoto?.src && syncedPhotos.length > 0
+                                      ? syncedPhotos[cIdx % syncedPhotos.length]
+                                      : '';
+                                  const slotSrc = cPhoto?.src || repeatedFallbackSrc;
+                                  const isSlotSelected = selectedGridSlotIdx === cIdx;
+                                  const slotPan = cPhoto?.pan || { x: 0, y: 0 };
+                                  const slotZoom = cPhoto?.zoom || 1;
+
+                                  return (
+                                    <div
+                                      key={cPhoto?.id || `clean-slot-${cIdx}-${slotSrc ? 'on' : 'off'}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (slotDragRef.current.moved) {
+                                          slotDragRef.current.moved = false;
+                                          return;
+                                        }
+                                        if (!slotSrc) {
+                                          openGridSlotPicker(cIdx);
+                                        } else if (!cPhoto?.src && isSlotSelected) {
+                                          openGridSlotPicker(cIdx);
+                                        } else {
+                                          sounds.playPop(500);
+                                          setSelectedGridSlotIdx(cIdx);
+                                        }
+                                      }}
+                                      onPointerDown={(e) => {
+                                        if (!slotSrc) return;
+                                        e.stopPropagation();
+                                        setSelectedGridSlotIdx(cIdx);
+                                        setPanningSlotIdx(cIdx);
+                                        slotDragRef.current = {
+                                          idx: cIdx,
+                                          startX: e.clientX,
+                                          startY: e.clientY,
+                                          origX: slotPan.x,
+                                          origY: slotPan.y,
+                                          moved: false,
+                                        };
+                                        try {
+                                          e.currentTarget.setPointerCapture(e.pointerId);
+                                        } catch {}
+                                      }}
+                                      onPointerMove={(e) => {
+                                        if (panningSlotIdx !== cIdx || !slotSrc) return;
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        if (!rect.width || !rect.height) return;
+                                        const dx = ((e.clientX - slotDragRef.current.startX) / rect.width) * 100;
+                                        const dy = ((e.clientY - slotDragRef.current.startY) / rect.height) * 100;
+                                        if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5) {
+                                          slotDragRef.current.moved = true;
+                                        }
+                                        const nx = Math.max(-45, Math.min(45, Math.round(slotDragRef.current.origX + dx)));
+                                        const ny = Math.max(-45, Math.min(45, Math.round(slotDragRef.current.origY + dy)));
+                                        setCollagePhotos((prev) => {
+                                          const seeded = materializeCollageSlots(prev);
+                                          return seeded.map((it, i) =>
+                                            i === cIdx ? { ...it, pan: { x: nx, y: ny } } : it
+                                          );
+                                        });
+                                      }}
+                                      onPointerUp={(e) => {
+                                        if (panningSlotIdx === cIdx) {
+                                          setPanningSlotIdx(null);
+                                          try {
+                                            e.currentTarget.releasePointerCapture(e.pointerId);
+                                          } catch {}
+                                        }
+                                      }}
+                                      onPointerCancel={() => setPanningSlotIdx(null)}
+                                      style={{
+                                        position: 'relative',
+                                        overflow: 'hidden',
+                                        gridColumn: `${cell.colStart} / span ${cell.colSpan}`,
+                                        gridRow: `${cell.rowStart} / span ${cell.rowSpan}`,
+                                        borderRadius: overlaySpec.cellBorderRadius || '4px',
+                                        background: slotSrc ? '#ffffff' : 'rgba(255, 255, 255, 0.08)',
+                                        border: slotSrc
+                                          ? isSlotSelected
+                                            ? '2px solid #b45309'
+                                            : '1px solid rgba(180,140,54,0.28)'
+                                          : '1px dashed rgba(180, 140, 54, 0.45)',
+                                        cursor: slotSrc ? (panningSlotIdx === cIdx ? 'grabbing' : 'grab') : 'pointer',
+                                        touchAction: slotSrc ? 'none' : 'auto',
+                                      }}
+                                      title={slotSrc ? 'Drag to adjust or tap Change' : `Click to upload photo #${cIdx + 1}`}
+                                    >
+                                      {slotSrc && (
+                                        <>
+                                          <img
+                                            src={slotSrc}
+                                            alt={`Grid Photo ${cIdx + 1}`}
+                                            draggable={false}
+                                            style={{
+                                              width: '100%',
+                                              height: '100%',
+                                              objectFit: 'cover',
+                                              display: 'block',
+                                              transform: `translate(${slotPan.x}%, ${slotPan.y}%) scale(${slotZoom})`,
+                                              transition: panningSlotIdx === cIdx ? 'none' : 'transform 0.14s ease-out',
+                                            }}
+                                          />
+                                          {isSlotSelected && (
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                openGridSlotPicker(cIdx);
+                                              }}
+                                              title="Change photo in this slot"
+                                              style={{
+                                                position: 'absolute',
+                                                bottom: 4,
+                                                right: 4,
+                                                border: 'none',
+                                                borderRadius: 999,
+                                                background: 'rgba(255,255,255,0.94)',
+                                                color: '#78350f',
+                                                fontSize: 9,
+                                                fontWeight: 800,
+                                                padding: '2px 7px',
+                                                cursor: 'pointer',
+                                                boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+                                              }}
+                                            >
+                                              Change
+                                            </button>
+                                          )}
+                                        </>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {hasAnyMultiPhoto && (
+                                  <div
+                                    style={{
+                                      position: 'absolute',
+                                      inset: 0,
+                                      pointerEvents: 'none',
+                                      borderRadius: overlaySpec.borderRadius,
+                                      clipPath: overlaySpec.clipPath,
+                                      ...getOverlaySurfaceOverlayStyle(overlaySpec.surfaceStyle),
+                                    }}
+                                  />
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {customText.trim() && (
                   <div
@@ -1462,6 +2168,44 @@ export default function ProductDetailPage() {
                 </span>
               )}
             </div>
+
+            {/* Universal AI Personalizer Studio Launcher (All Eligible Categories: Nameplates, Front/Back Keychains, Magnets, Shapes) */}
+            {activeTemplate?.capabilities.customizable && (
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop(540);
+                  setShowUniversalModal(true);
+                }}
+                style={{
+                  marginBottom: 12,
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                  border: '1px solid #f59e0b',
+                  color: '#92400e',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <span>
+                  Open Universal AI Customizer (
+                  {activeTemplate.capabilities.supportsFrontBack
+                    ? 'Front & Back + Rotate'
+                    : activeTemplate.productType === 'door-nameplate'
+                    ? 'House No, Family Name & Fonts'
+                    : 'AI Face-Fit, Rotate & Undo/Redo'}
+                  )
+                </span>
+              </button>
+            )}
 
             {/* Frame Mode Switcher Tabs: Frame & Fit vs Full Customize (Multi-Photo + DOB + Name) */}
             {isFrameProduct && (
@@ -1718,7 +2462,12 @@ export default function ProductDetailPage() {
               {/* Photo Upload (Single or Multi-Grid) + Directional Adjust & Zoom Controls */}
               {canUploadPhoto && (
                 <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed #e7e5e4' }}>
-                  {isMultiGridProduct ? (
+                  {isMultiGridProduct ? (() => {
+                    const syncedPool = activeUnit.unitPhoto ? [activeUnit.unitPhoto] : customPhotos;
+                    const activeFilledCount = Array.from({ length: requiredGridCount }).filter((_, sIdx) =>
+                      Boolean(collagePhotos[sIdx]?.src || syncedPool.length > 0)
+                    ).length;
+                    return (
                     <>
                       <div
                         style={{
@@ -1730,9 +2479,9 @@ export default function ProductDetailPage() {
                         }}
                       >
                         <span style={{ fontSize: 12, fontWeight: 800, color: '#5b21b6' }}>
-                          {requiredGridCount}-Photo Grid ({collagePhotos.filter((p) => Boolean(p?.src)).length} / {requiredGridCount} Added)
+                          {requiredGridCount}-Photo Grid ({activeFilledCount} / {requiredGridCount} Added)
                         </span>
-                        {collagePhotos.length > 0 && (
+                        {(collagePhotos.length > 0 || syncedPool.length > 0) && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1783,7 +2532,7 @@ export default function ProductDetailPage() {
                       {/* Grid Slot Chips */}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
                         {Array.from({ length: requiredGridCount }).map((_, sIdx) => {
-                          const hasPic = Boolean(collagePhotos[sIdx]?.src);
+                          const hasPic = Boolean(collagePhotos[sIdx]?.src || syncedPool.length > 0);
                           const isCur = selectedGridSlotIdx === sIdx;
                           return (
                             <button
@@ -1818,7 +2567,8 @@ export default function ProductDetailPage() {
                         })}
                       </div>
                     </>
-                  ) : (
+                    );
+                  })() : (
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                       <button
                         type="button"
@@ -1879,10 +2629,19 @@ export default function ProductDetailPage() {
                   )}
 
                   {/* Adjust Controls: Up / Down / Left / Right + Zoom In / Out (Single OR Active Grid Slot) */}
-                  {((isMultiGridProduct && collagePhotos[selectedGridSlotIdx]?.src) ||
-                    (!isMultiGridProduct && effectiveCustomPhoto)) && (() => {
+                  {(() => {
+                    const syncedPool = activeUnit.unitPhoto ? [activeUnit.unitPhoto] : customPhotos;
+                    const activeMultiSrc = isMultiGridProduct
+                      ? collagePhotos[selectedGridSlotIdx]?.src ||
+                        (syncedPool.length > 0 ? syncedPool[selectedGridSlotIdx % syncedPool.length] : '')
+                      : '';
+                    const canShowAdjust =
+                      (isMultiGridProduct && Boolean(activeMultiSrc)) ||
+                      (!isMultiGridProduct && Boolean(effectiveCustomPhoto));
+                    if (!canShowAdjust) return null;
+
                     const activeSlot = isMultiGridProduct ? collagePhotos[selectedGridSlotIdx] : null;
-                    const activeZoomVal = activeSlot ? activeSlot.zoom : effectiveZoom;
+                    const activeZoomVal = isMultiGridProduct ? (activeSlot?.zoom ?? 1) : effectiveZoom;
                     return (
                       <div
                         style={{
@@ -1905,7 +2664,7 @@ export default function ProductDetailPage() {
                           }}
                         >
                           <span>
-                            {activeSlot
+                            {isMultiGridProduct
                               ? `Adjust Photo #${selectedGridSlotIdx + 1} (Move & Zoom)`
                               : 'Adjust Photo (Move & Zoom)'}
                           </span>
@@ -2007,7 +2766,7 @@ export default function ProductDetailPage() {
                             </button>
                           </div>
 
-                          {activeSlot && (
+                          {isMultiGridProduct && (
                             <button
                               type="button"
                               onClick={() => openGridSlotPicker(selectedGridSlotIdx)}
@@ -2033,7 +2792,7 @@ export default function ProductDetailPage() {
                             type="button"
                             onClick={() => {
                               sounds.playPop(440);
-                              if (activeSlot) adjustGridSlotZoom(selectedGridSlotIdx, -0.1);
+                              if (isMultiGridProduct) adjustGridSlotZoom(selectedGridSlotIdx, -0.1);
                               else adjustEffectiveZoom(-0.1);
                             }}
                             title="Zoom Out"
@@ -2061,7 +2820,7 @@ export default function ProductDetailPage() {
                             value={activeZoomVal}
                             onChange={(e) => {
                               const val = parseFloat(e.target.value);
-                              if (activeSlot) adjustGridSlotZoom(selectedGridSlotIdx, val, true);
+                              if (isMultiGridProduct) adjustGridSlotZoom(selectedGridSlotIdx, val, true);
                               else adjustEffectiveZoom(val, true);
                             }}
                             style={{ flex: 1, accentColor: '#b45309', cursor: 'pointer' }}
@@ -2071,7 +2830,7 @@ export default function ProductDetailPage() {
                             type="button"
                             onClick={() => {
                               sounds.playPop(500);
-                              if (activeSlot) adjustGridSlotZoom(selectedGridSlotIdx, 0.1);
+                              if (isMultiGridProduct) adjustGridSlotZoom(selectedGridSlotIdx, 0.1);
                               else adjustEffectiveZoom(0.1);
                             }}
                             title="Zoom In"
@@ -2095,7 +2854,7 @@ export default function ProductDetailPage() {
                             type="button"
                             onClick={() => {
                               sounds.playPop(460);
-                              if (activeSlot) resetGridSlotTransform(selectedGridSlotIdx);
+                              if (isMultiGridProduct) resetGridSlotTransform(selectedGridSlotIdx);
                               else resetEffectiveTransform();
                             }}
                             title="Reset Zoom & Position"
@@ -2321,7 +3080,23 @@ export default function ProductDetailPage() {
                 ((item.originalPrice - item.price) / item.originalPrice) * 100
               );
               return (
-                <div key={item.id} className="pdp-rec-card">
+                <div
+                  key={item.id}
+                  className="pdp-rec-card"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => {
+                    sounds.playPop(480);
+                    router.push(`/product/${item.id}`);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      sounds.playPop(480);
+                      router.push(`/product/${item.id}`);
+                    }
+                  }}
+                >
                   <div className="pdp-rec-card-media">
                     <ProductCustomPreview
                       product={item}
@@ -2360,6 +3135,10 @@ export default function ProductDetailPage() {
                       href={`/product/${item.id}`}
                       className="pdp-rec-item-title"
                       title={item.title}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sounds.playPop(480);
+                      }}
                     >
                       {item.title}
                     </Link>
@@ -2416,7 +3195,23 @@ export default function ProductDetailPage() {
                 ((item.originalPrice - item.price) / item.originalPrice) * 100
               );
               return (
-                <div key={item.id} className="pdp-rec-card">
+                <div
+                  key={item.id}
+                  className="pdp-rec-card"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => {
+                    sounds.playPop(480);
+                    router.push(`/product/${item.id}`);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      sounds.playPop(480);
+                      router.push(`/product/${item.id}`);
+                    }
+                  }}
+                >
                   <div className="pdp-rec-card-media">
                     <ProductCustomPreview
                       product={item}
@@ -2450,6 +3245,10 @@ export default function ProductDetailPage() {
                       href={`/product/${item.id}`}
                       className="pdp-rec-item-title"
                       title={item.title}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sounds.playPop(480);
+                      }}
                     >
                       {item.title}
                     </Link>
@@ -2482,6 +3281,93 @@ export default function ProductDetailPage() {
         </div>
 
       </div>
+
+      {/* Universal Customer AI Studio Modal */}
+      {showUniversalModal && product && activeTemplate && (
+        <div
+          onClick={() => setShowUniversalModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            background: 'rgba(15, 23, 42, 0.72)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            overflowY: 'auto',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 1040,
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              borderRadius: 20,
+              background: '#faf8f5',
+              padding: 20,
+              boxShadow: '0 24px 60px rgba(0,0,0,0.35)',
+              position: 'relative',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <strong style={{ fontSize: 15, color: '#1c1917' }}>
+                HSCraft Universal AI Studio • {product.title}
+              </strong>
+              <button
+                type="button"
+                onClick={() => setShowUniversalModal(false)}
+                style={{
+                  border: '1px solid #d6d3d1',
+                  background: '#ffffff',
+                  borderRadius: 999,
+                  width: 32,
+                  height: 32,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <UniversalCustomerEditor
+              template={activeTemplate}
+              productTitle={product.title}
+              productPrice={product.price}
+              productImage={product.image}
+              onCompleteDesign={async ({ designRecord, openCartDrawer }) => {
+                const textSum = designRecord.textStates.map((t) => t.text).filter(Boolean).join(' • ');
+                addToCart({
+                  id: `${product.id}-${designRecord.designId}`,
+                  title: product.title,
+                  category: product.categoryName,
+                  variant: `Universal Template v${designRecord.templateVersion}${textSum ? ` • ${textSum}` : ''}`,
+                  price: product.price,
+                  image: designRecord.previewUrl || product.image,
+                  framedImage: designRecord.previewUrl,
+                  originalPhotos: designRecord.slots.map((s) => s.photoUrl),
+                  designId: designRecord.designId,
+                  templateId: designRecord.templateId,
+                  templateVersion: designRecord.templateVersion,
+                  previewUrl: designRecord.previewUrl,
+                  frontArtworkUrl: designRecord.frontArtworkUrl,
+                  backArtworkUrl: designRecord.backArtworkUrl,
+                  customTextSummary: textSum || designRecord.instructions,
+                  exportStatus: designRecord.exportStatus,
+                });
+                setShowUniversalModal(false);
+                sounds.playChime();
+                if (openCartDrawer) openCart();
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

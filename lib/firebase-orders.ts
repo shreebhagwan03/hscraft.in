@@ -31,9 +31,15 @@ export async function saveOrderToFirestore(
           variant: it.variant || '',
           price: Number(it.price) || 0,
           quantity: Number(it.quantity) || 1,
-          image: framed || it.image || '',
+          image: framed || it.previewUrl || it.image || '',
           framedImage: framed,
           originalPhotos: originals,
+          designId: it.designId || '',
+          templateId: it.templateId || '',
+          templateVersion: it.templateVersion || 1,
+          previewUrl: it.previewUrl || framed || '',
+          customTextSummary: it.customTextSummary || '',
+          exportStatus: it.exportStatus || (it.designId ? 'ready' : 'pending'),
         };
       })
     );

@@ -10,6 +10,11 @@ import {
   ProductCategory,
   ProductSizeOption,
 } from '@/lib/products-data';
+import {
+  UniversalTemplate,
+  inferCapabilitiesAndTemplate,
+} from '@/lib/personalization-schema';
+import { subscribeUniversalTemplates } from '@/lib/personalization-db';
 
 export type { ProductSizeOption };
 export { DEFAULT_FRAME_SIZES };
@@ -37,6 +42,7 @@ export interface StoreSettings {
 
 const CATALOG_CACHE_KEY = 'hscraft_store_catalog_cache_v2';
 const SETTINGS_CACHE_KEY = 'hscraft_store_settings_cache_v2';
+const TEMPLATES_CACHE_KEY = 'hscraft_store_templates_cache_v5';
 
 function sanitizeBrandText(value: unknown, replacement = 'HSCraft'): string {
   return String(value ?? '')
@@ -86,22 +92,27 @@ interface CatalogContextValue {
   products: StorefrontProduct[];
   categories: ProductCategory[];
   settings: StoreSettings;
+  templates: UniversalTemplate[];
   isCatalogLoaded: boolean;
   getProductById: (id: string) => StorefrontProduct | undefined;
+  getTemplateForProduct: (product: StorefrontProduct) => UniversalTemplate;
 }
 
 const CatalogContext = createContext<CatalogContextValue>({
   products: [],
   categories: CATEGORIES,
   settings: DEFAULT_SETTINGS,
+  templates: [],
   isCatalogLoaded: false,
   getProductById: () => undefined,
+  getTemplateForProduct: (p) => inferCapabilitiesAndTemplate(p),
 });
 
 export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<StorefrontProduct[]>([]);
   const [isCatalogLoaded, setIsCatalogLoaded] = useState(false);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
+  const [templates, setTemplates] = useState<UniversalTemplate[]>([]);
 
   useEffect(() => {
     // Hydrate cached catalog immediately so page refreshes never flash empty or dummy items
@@ -116,6 +127,13 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const cachedSettings = localStorage.getItem(SETTINGS_CACHE_KEY);
       if (cachedSettings) {
         setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(cachedSettings) });
+      }
+      const cachedTemplates = localStorage.getItem(TEMPLATES_CACHE_KEY);
+      if (cachedTemplates) {
+        const parsedTpls = JSON.parse(cachedTemplates);
+        if (Array.isArray(parsedTpls)) {
+          setTemplates(parsedTpls);
+        }
       }
     } catch {}
 
@@ -239,11 +257,22 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
       () => {}
     );
 
+    const unsubTemplates = subscribeUniversalTemplates(
+      (list) => {
+        setTemplates(list);
+        try {
+          localStorage.setItem(TEMPLATES_CACHE_KEY, JSON.stringify(list));
+        } catch {}
+      },
+      () => {}
+    );
+
     return () => {
       unsubCategories();
       categoryUnsubs.forEach((unsub) => unsub());
       categoryUnsubs.clear();
       unsubSettings();
+      unsubTemplates();
     };
   }, []);
 
@@ -300,14 +329,32 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
   };
 
+  const templateByProductId = useMemo(() => {
+    const map = new Map<string, UniversalTemplate>();
+    templates.forEach((t) => {
+      if (t.status === 'published' || !map.has(t.productId.toLowerCase())) {
+        map.set(t.productId.toLowerCase(), t);
+      }
+    });
+    return map;
+  }, [templates]);
+
+  const getTemplateForProduct = (product: StorefrontProduct): UniversalTemplate => {
+    const found = templateByProductId.get(product.id.toLowerCase());
+    if (found && found.status === 'published') return found;
+    return inferCapabilitiesAndTemplate(product);
+  };
+
   return (
     <CatalogContext.Provider
       value={{
         products: visibleProducts,
         categories,
         settings,
+        templates,
         isCatalogLoaded,
         getProductById,
+        getTemplateForProduct,
       }}
     >
       {children}

@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
 import { HomeCategoriesSection } from '@/components/HomeCategoriesSection';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import { sounds } from '@/lib/audio';
 import {
   Sparkles,
@@ -48,6 +49,7 @@ const fireConfetti = async () => {
 export interface FrameProduct {
   id: string;
   title: string;
+  category?: string;
   finish: string;
   photoUrl: string;
   fallbackPhoto: string;
@@ -117,6 +119,7 @@ const SideSuspendedColumn: React.FC<{
   items: FrameProduct[];
   columnRef?: React.RefObject<HTMLDivElement>;
 }> = ({ side, items, columnRef }) => {
+  const { customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   if (items.length === 0) return null;
   const topItem = items[0];
   const bottomItem = items[1];
@@ -174,7 +177,19 @@ const SideSuspendedColumn: React.FC<{
             }}
           >
             <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative', background: '#ffffff', padding: 4, boxSizing: 'border-box' }}>
-              <img src={topItem.photoUrl} alt={topItem.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              <ProductCustomPreview
+                product={{
+                  id: topItem.id,
+                  title: topItem.title,
+                  category: topItem.category || 'photo-frame',
+                  image: topItem.photoUrl,
+                }}
+                customPhoto={customPhoto}
+                customPhotos={customPhotos}
+                photoZoom={photoZoom}
+                photoPan={photoPan}
+                imgStyle={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
               <span
                 style={{
                   position: 'absolute',
@@ -227,7 +242,19 @@ const SideSuspendedColumn: React.FC<{
             }}
           >
             <div style={{ width: 86, height: 86, borderRadius: 10, overflow: 'hidden', marginBottom: 5, position: 'relative', background: '#ffffff', padding: 4, boxSizing: 'border-box' }}>
-              <img src={bottomItem.photoUrl} alt={bottomItem.title} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              <ProductCustomPreview
+                product={{
+                  id: bottomItem.id,
+                  title: bottomItem.title,
+                  category: bottomItem.category || 'photo-frame',
+                  image: bottomItem.photoUrl,
+                }}
+                customPhoto={customPhoto}
+                customPhotos={customPhotos}
+                photoZoom={photoZoom}
+                photoPan={photoPan}
+                imgStyle={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
               <span
                 style={{
                   position: 'absolute',
@@ -349,7 +376,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
 
   const safeIdx = frames.length > 0 ? Math.min(activeFrameIndex, frames.length - 1) : 0;
   const activeProduct = frames[safeIdx];
-  const { photoZoom, photoPan, setPhotoZoom, setGlobalCustomPhoto } = useCart();
+  const { customPhotos, photoZoom, photoPan, setPhotoZoom, setGlobalCustomPhoto } = useCart();
 
   if (frames.length === 0 || !activeProduct) {
     return (
@@ -634,24 +661,26 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
                         boxShadow: 'inset 0 2px 6px rgba(0,0,0,0.3)',
                       }}
                     >
-                      <img
-                        src={customUserPhoto || frame.photoUrl}
-                        alt={frame.title}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = frame.fallbackPhoto;
+                      <ProductCustomPreview
+                        product={{
+                          id: frame.id,
+                          title: frame.title,
+                          category: frame.category || 'photo-frame',
+                          image: frame.photoUrl,
                         }}
-                        style={{
+                        customPhoto={customUserPhoto}
+                        customPhotos={customPhotos}
+                        photoZoom={photoZoom}
+                        photoPan={photoPan}
+                        loading="eager"
+                        imgStyle={{
                           width: '100%',
                           height: '100%',
-                          objectFit: customUserPhoto ? 'cover' : 'contain',
-                          background: customUserPhoto ? undefined : '#ffffff',
-                          padding: customUserPhoto ? undefined : 6,
+                          objectFit: 'contain',
+                          background: '#ffffff',
+                          padding: 6,
                           boxSizing: 'border-box',
                           display: 'block',
-                          transform: customUserPhoto
-                            ? `translate(${photoPan.x}%, ${photoPan.y}%) scale(${photoZoom})`
-                            : undefined,
-                          transition: 'transform 0.15s ease-out',
                         }}
                       />
 
@@ -780,12 +809,13 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
             </div>
           </div>
 
-          {/* Hidden File Input for Custom Photo */}
+          {/* Hidden File Input for Custom Photo (Supports single or multi-photo collage upload) */}
           <input
             type="file"
             ref={fileInputRef}
             onChange={handleCustomPhotoUpload}
             accept="image/*"
+            multiple
             style={{ display: 'none' }}
           />
           <button
@@ -934,7 +964,14 @@ export const ImperialFrameShowcase: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string>('16 × 20 in');
   const [isAddedToCart, setIsAddedToCart] = useState(false);
 
-  const { addToCart, customPhoto: customUserPhoto, uploadGlobalPhotoFile } = useCart();
+  const {
+    addToCart,
+    customPhoto: customUserPhoto,
+    customPhotos,
+    photoZoom,
+    photoPan,
+    uploadGlobalPhotoFiles,
+  } = useCart();
   const { products: firestoreProducts, categories: liveCategories } = useCatalog();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -985,6 +1022,7 @@ export const ImperialFrameShowcase: React.FC = () => {
       return {
         id: p.id,
         title: p.title,
+        category: p.category,
         finish: p.categoryName || p.category,
         photoUrl: p.image,
         fallbackPhoto: p.image || '/assets/products/royal-gold-frame.jpg',
@@ -1003,9 +1041,9 @@ export const ImperialFrameShowcase: React.FC = () => {
   framesCountRef.current = liveFrames.length;
 
   const handleCustomPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      await uploadGlobalPhotoFile(file);
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      await uploadGlobalPhotoFiles(files);
       sounds.playPop(580);
       fireConfetti();
       e.target.value = '';
@@ -1385,7 +1423,19 @@ export const ImperialFrameShowcase: React.FC = () => {
                 onClick={() => sounds.playPop(540)}
               >
                 <div className="mobile-hero-gift-img">
-                  <img src={item.image} alt={item.title} loading="eager" />
+                  <ProductCustomPreview
+                    product={{
+                      id: item.id,
+                      title: item.title,
+                      category: item.category,
+                      image: item.image,
+                    }}
+                    customPhoto={customUserPhoto}
+                    customPhotos={customPhotos}
+                    photoZoom={photoZoom}
+                    photoPan={photoPan}
+                    loading="eager"
+                  />
                   <span className="mobile-hero-gift-tag">
                     {(item.categoryName || item.category).split(' ')[0]}
                   </span>
@@ -2026,18 +2076,24 @@ export const ImperialFrameShowcase: React.FC = () => {
                           boxShadow: 'inset 0 2px 8px rgba(0, 0, 0, 0.3)',
                         }}
                       >
-                        <img
-                          src={customUserPhoto || inspectFrame.photoUrl}
-                          alt={inspectFrame.title}
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = inspectFrame.fallbackPhoto;
+                        <ProductCustomPreview
+                          product={{
+                            id: inspectFrame.id,
+                            title: inspectFrame.title,
+                            category: inspectFrame.category || 'photo-frame',
+                            image: inspectFrame.photoUrl,
                           }}
-                          style={{
+                          customPhoto={customUserPhoto}
+                          customPhotos={customPhotos}
+                          photoZoom={photoZoom}
+                          photoPan={photoPan}
+                          loading="eager"
+                          imgStyle={{
                             width: '100%',
                             height: '100%',
-                            objectFit: customUserPhoto ? 'cover' : 'contain',
-                            background: customUserPhoto ? undefined : '#ffffff',
-                            padding: customUserPhoto ? undefined : 8,
+                            objectFit: 'contain',
+                            background: '#ffffff',
+                            padding: 8,
                             boxSizing: 'border-box',
                             display: 'block',
                           }}
