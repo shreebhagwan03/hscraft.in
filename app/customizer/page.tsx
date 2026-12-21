@@ -8,7 +8,7 @@ import { UniversalCustomerEditor } from '@/components/UniversalCustomerEditor';
 import { useCatalog } from '@/context/CatalogContext';
 import { useCart } from '@/context/CartContext';
 import { sounds } from '@/lib/audio';
-import { Sparkles, Frame, Gift, Bot, Wand2 } from 'lucide-react';
+import { Sparkles, Frame, Gift, Bot, Wand2, Upload, Image as ImageIcon } from 'lucide-react';
 
 export default function CustomizerPage() {
   const [activeStudio, setActiveStudio] = useState<'universal' | 'frames' | 'gifts' | 'toys'>('universal');
