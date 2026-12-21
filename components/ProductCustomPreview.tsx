@@ -60,6 +60,9 @@ export interface MockupSlotStageProps {
     category: string;
     image: string;
   };
+  mockupImage?: string;
+  canvasWidth?: number;
+  canvasHeight?: number;
   slots: NormalizedSlot[];
   photos: string[];
   zoom?: number;
@@ -88,6 +91,9 @@ export interface MockupSlotStageProps {
  */
 export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
   product,
+  mockupImage,
+  canvasWidth = 1000,
+  canvasHeight = 1000,
   slots,
   photos,
   zoom = 1,
@@ -109,6 +115,8 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
   onSlotChangeClick,
 }) => {
   const safeId = (product.id || 'item').replace(/[^a-zA-Z0-9_-]/g, '');
+  const baseImage = mockupImage || product.image;
+  const canvasAspect = Math.max(0.1, canvasWidth) / Math.max(0.1, canvasHeight);
   const frontSlots = slots.filter((s) => s.side !== 'back');
   const activeSlots = frontSlots.length > 0 ? frontSlots : slots;
 
@@ -128,13 +136,15 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
       <div
         style={{
           position: 'relative',
-          width: 'min(100cqw, 100cqh)',
-          height: 'min(100cqw, 100cqh)',
+          width: `min(100cqw, calc(100cqh * ${canvasAspect}))`,
+          aspectRatio: `${canvasWidth} / ${canvasHeight}`,
+          height: 'auto',
+          maxHeight: '100%',
           flexShrink: 0,
         }}
       >
         <img
-          src={product.image}
+          src={baseImage}
           alt={product.title}
           className={imgClassName}
           loading={loading}
@@ -144,7 +154,7 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
             ...imgStyle,
             width: '100%',
             height: '100%',
-            objectFit: 'contain',
+            objectFit: 'fill',
             display: 'block',
           }}
         />
@@ -210,6 +220,10 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                   height: `${slot.height * 100}%`,
                   transform: rot ? `rotate(${rot}deg)` : undefined,
                   transformOrigin: 'center center',
+                  // Hard boundary: neither the photo nor its SVG mask may paint outside this slot.
+                  overflow: 'hidden',
+                  isolation: 'isolate',
+                  contain: 'paint',
                   zIndex: slot.zIndex || idx + 2,
                   pointerEvents: isMultiInteractive || hasSingleDrag ? 'auto' : 'none',
                   cursor: isPanning
@@ -224,7 +238,7 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                   <svg
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
-                    style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
+                    style={{ width: '100%', height: '100%', display: 'block', overflow: 'hidden' }}
                   >
                     <defs>
                       <clipPath id={clipId}>
@@ -420,6 +434,9 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
     return (
       <MockupSlotStage
         product={product}
+        mockupImage={resolvedTemplate.mockupAssetUrl || product.image}
+        canvasWidth={resolvedTemplate.canvasWidth}
+        canvasHeight={resolvedTemplate.canvasHeight}
         slots={resolvedTemplate.slots}
         photos={effectivePhotos}
         zoom={photoZoom}

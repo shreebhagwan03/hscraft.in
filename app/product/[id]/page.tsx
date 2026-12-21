@@ -1669,6 +1669,9 @@ export default function ProductDetailPage() {
                       <div style={{ position: 'relative', zIndex: 2, width: '100%', height: '100%' }}>
                         <MockupSlotStage
                           product={product}
+                          mockupImage={activeTemplate.mockupAssetUrl || product.image}
+                          canvasWidth={activeTemplate.canvasWidth}
+                          canvasHeight={activeTemplate.canvasHeight}
                           slots={activeTemplate.slots}
                           photos={resolvedStagePhotos}
                           zoom={effectiveZoom}

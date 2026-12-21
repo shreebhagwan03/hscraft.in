@@ -43,6 +43,7 @@ interface UniversalCustomerEditorProps {
   productTitle: string;
   productPrice: number;
   productImage: string;
+  masterPhoto?: string | null;
   onCompleteDesign: (payload: {
     designRecord: CustomerDesignRecord;
     openCartDrawer: boolean;
@@ -61,13 +62,14 @@ export const UniversalCustomerEditor: React.FC<UniversalCustomerEditorProps> = (
   productTitle,
   productPrice,
   productImage,
+  masterPhoto = null,
   onCompleteDesign,
 }) => {
   const [activeSide, setActiveSide] = useState<'front' | 'back'>('front');
   const [slotStates, setSlotStates] = useState<CustomerSlotState[]>(() =>
     (template.slots || []).map((s) => ({
       slotId: s.id,
-      photoUrl: '',
+      photoUrl: masterPhoto || '',
       scale: 1,
       offsetX: 0,
       offsetY: 0,
@@ -129,6 +131,35 @@ export const UniversalCustomerEditor: React.FC<UniversalCustomerEditorProps> = (
     setHistory([]);
     setFuture([]);
   }, [template.id]);
+
+  // Reuse the shared master photo for every photo slot when a product is opened.
+  // A customer can still replace any individual slot with the existing slot editor.
+  useEffect(() => {
+    if (!masterPhoto) return;
+    setSlotStates((current) =>
+      (template.slots || []).map((slot) => {
+        const existing = current.find((state) => state.slotId === slot.id);
+        return {
+          slotId: slot.id,
+          photoUrl: masterPhoto,
+          scale: 1,
+          offsetX: 0,
+          offsetY: 0,
+          rotation: 0,
+          faceCenter: null,
+          ...(existing || {}),
+          photoUrl: masterPhoto,
+          scale: 1,
+          offsetX: 0,
+          offsetY: 0,
+          rotation: 0,
+          faceCenter: null,
+        };
+      })
+    );
+    setHistory([]);
+    setFuture([]);
+  }, [masterPhoto, template.id]);
 
   const pushHistory = (nextSlots: CustomerSlotState[], nextTexts: CustomerTextState[]) => {
     setHistory((h) => [...h.slice(-19), { slots: slotStates, textStates }]);
