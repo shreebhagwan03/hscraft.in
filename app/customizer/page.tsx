@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { FrameStudio } from '@/components/FrameStudio';
 import { GiftUnboxer } from '@/components/GiftUnboxer';
 import { ToyPlayground } from '@/components/ToyPlayground';
@@ -13,7 +13,8 @@ import { Sparkles, Frame, Gift, Bot, Wand2 } from 'lucide-react';
 export default function CustomizerPage() {
   const [activeStudio, setActiveStudio] = useState<'universal' | 'frames' | 'gifts' | 'toys'>('universal');
   const { products, categories, getTemplateForProduct } = useCatalog();
-  const { addToCart, openCart } = useCart();
+  const { addToCart, openCart, customPhoto, uploadGlobalPhotoFile, setGlobalCustomPhoto } = useCart();
+  const masterPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedCat, setSelectedCat] = useState<string>('all');
   const [selectedProductId, setSelectedProductId] = useState<string>('');
@@ -112,6 +113,72 @@ export default function CustomizerPage() {
             <div
               style={{
                 display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12,
+                padding: 14,
+                borderRadius: 14,
+                background: '#fffaf3',
+                border: '1px solid #f1dfc2',
+              }}
+            >
+              <input
+                ref={masterPhotoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                style={{ display: 'none' }}
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    await uploadGlobalPhotoFile(file);
+                    sounds.playChime();
+                  } catch {
+                    // Keep the current master photo if the new file cannot be processed.
+                  } finally {
+                    event.target.value = '';
+                  }
+                }}
+              />
+              {customPhoto ? (
+                <img
+                  src={customPhoto}
+                  alt="Your shared customer photo"
+                  style={{ width: 58, height: 58, objectFit: 'cover', borderRadius: 10, border: '1px solid #e7d4b7' }}
+                />
+              ) : (
+                <div style={{ width: 58, height: 58, display: 'grid', placeItems: 'center', borderRadius: 10, background: '#f5ead9', color: '#92400e' }}>
+                  <ImageIcon className="w-6 h-6" />
+                </div>
+              )}
+              <div style={{ flex: 1, minWidth: 180 }}>
+                <strong style={{ display: 'block', fontSize: 14, color: '#292524' }}>Upload your photo once</strong>
+                <span style={{ display: 'block', fontSize: 12, color: '#78716c', marginTop: 3 }}>
+                  {customPhoto ? 'This photo will be pre-filled in each product you customize.' : 'The same photo will be pre-filled across the products you customize.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => masterPhotoInputRef.current?.click()}
+                style={{ padding: '10px 14px', borderRadius: 9, border: '1px solid #b45309', background: '#b45309', color: '#fff', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
+              >
+                <Upload className="w-4 h-4" style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
+                {customPhoto ? 'Change Photo' : 'Upload Photo'}
+              </button>
+              {customPhoto && (
+                <button
+                  type="button"
+                  onClick={() => setGlobalCustomPhoto(null)}
+                  style={{ padding: '10px 12px', borderRadius: 9, border: '1px solid #d6d3d1', background: '#fff', color: '#57534e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
                 flexWrap: 'wrap',
                 gap: 10,
                 padding: 14,
@@ -158,6 +225,7 @@ export default function CustomizerPage() {
                 productTitle={activeProduct.title}
                 productPrice={activeProduct.price}
                 productImage={activeProduct.image}
+                masterPhoto={customPhoto}
                 onCompleteDesign={async ({ designRecord, openCartDrawer }) => {
                   const textSum = designRecord.textStates.map((t) => t.text).filter(Boolean).join(' • ');
                   addToCart({
