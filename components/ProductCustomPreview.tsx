@@ -220,6 +220,10 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                   height: `${slot.height * 100}%`,
                   transform: rot ? `rotate(${rot}deg)` : undefined,
                   transformOrigin: 'center center',
+                  // Hard boundary: neither the photo nor its SVG mask may paint outside this slot.
+                  overflow: 'hidden',
+                  isolation: 'isolate',
+                  contain: 'paint',
                   zIndex: slot.zIndex || idx + 2,
                   pointerEvents: isMultiInteractive || hasSingleDrag ? 'auto' : 'none',
                   cursor: isPanning
@@ -234,7 +238,7 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                   <svg
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
-                    style={{ width: '100%', height: '100%', display: 'block', overflow: 'visible' }}
+                    style={{ width: '100%', height: '100%', display: 'block', overflow: 'hidden' }}
                   >
                     <defs>
                       <clipPath id={clipId}>
