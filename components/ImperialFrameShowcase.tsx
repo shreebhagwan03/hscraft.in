@@ -17,6 +17,7 @@ import {
   Eye,
   ChevronRight,
   ChevronLeft,
+  ArrowRight,
   Maximize2,
   X,
   Camera,
@@ -958,6 +959,60 @@ export const ImperialFrameShowcase: React.FC = () => {
   const isDualModeRef = useRef(false);
   const hasZoomedRef = useRef(false);
 
+  // Mobile 4-Slide Editorial Hero Carousel State
+  const [mobileBannerIdx, setMobileBannerIdx] = useState(0);
+  const mobileBannerTouchRef = useRef<{ x: number; y: number } | null>(null);
+
+  const MOBILE_HERO_SLIDES = React.useMemo(
+    () => [
+      {
+        id: 'frames',
+        image: '/assets/hero-mobile/slide-1.jpg?v=3',
+        titleLine1: 'Designer Frames &',
+        titleLine2: 'Wall Galleries.',
+        subtitle: 'Custom photo frames, collages & timeless wall accents crafted to shine.',
+        primaryLabel: 'Shop Photo Frames',
+        primaryHref: '/shop?category=photo-frame',
+        secondaryLabel: 'All Frames',
+        secondaryHref: '/shop?category=acrylic-photos',
+      },
+      {
+        id: 'hampers',
+        image: '/assets/hero-mobile/slide-2.jpg?v=3',
+        titleLine1: 'Handcrafted Gifts',
+        titleLine2: 'For Every Moment.',
+        subtitle: 'Curated hampers, keepsakes, keychains & custom gifts wrapped with care.',
+        primaryLabel: 'Explore Gifts',
+        primaryHref: '/shop?category=gift-item',
+        secondaryLabel: 'All Products',
+        secondaryHref: '/shop',
+      },
+      {
+        id: 'keepsakes',
+        image: '/assets/hero-mobile/slide-3.jpg?v=3',
+        titleLine1: 'Signature Keepsake',
+        titleLine2: 'Boxes & Gifts.',
+        subtitle: 'Thoughtful anniversary, wedding & celebration gifts personalized by you.',
+        primaryLabel: 'Shop Keepsakes',
+        primaryHref: '/shop?category=gift-item',
+        secondaryLabel: 'Magnets & Keys',
+        secondaryHref: '/shop?category=fridge-magnets',
+      },
+      {
+        id: 'clocks',
+        image: '/assets/hero-mobile/slide-4.jpg?v=3',
+        titleLine1: 'Bespoke Clocks',
+        titleLine2: '& Festive Decor.',
+        subtitle: 'Personalized wall clocks, carved wooden plaques & signature gift hampers.',
+        primaryLabel: 'Shop Wall Clocks',
+        primaryHref: '/shop?category=wall-clocks',
+        secondaryLabel: 'Door Nameplates',
+        secondaryHref: '/shop?category=nameplates',
+      },
+    ],
+    []
+  );
+
   // References for Unified Showcase
   const unifiedContainerRef = useRef<HTMLDivElement>(null);
   const masterFrameRef = useRef<HTMLDivElement>(null);
@@ -974,6 +1029,13 @@ export const ImperialFrameShowcase: React.FC = () => {
 
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isShortMobileViewport, setIsShortMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMobileBannerIdx((prev) => (prev + 1) % MOBILE_HERO_SLIDES.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [MOBILE_HERO_SLIDES.length]);
 
   useEffect(() => {
     const syncViewport = () => {
@@ -1128,6 +1190,9 @@ export const ImperialFrameShowcase: React.FC = () => {
           scrub: true,
           invalidateOnRefresh: true,
           onLeaveBack: () => {
+            if (masterFrameRef.current) {
+              masterFrameRef.current.classList.remove('is-expanded');
+            }
             if (activeFrameIndexRef.current !== 0) {
               activeFrameIndexRef.current = 0;
               setActiveFrameIndex(0);
@@ -1135,6 +1200,9 @@ export const ImperialFrameShowcase: React.FC = () => {
           },
           onUpdate: (self) => {
             const p = self.progress;
+            if (masterFrameRef.current) {
+              masterFrameRef.current.classList.toggle('is-expanded', p >= 0.04);
+            }
 
             // Phase 1: Hanging Frame Expands to Full Stage (p: 0 to 0.28)
             if (p < 0.28) {
@@ -1184,7 +1252,7 @@ export const ImperialFrameShowcase: React.FC = () => {
                 const curW = startW + (parentW - startW) * smoothT;
                 const curH = startH + (targetH - startH) * smoothT;
                 const curRadius = 20 * (1 - smoothT);
-                const curMarginTop = (winW < 768 ? 10 : 36) * (1 - smoothT);
+                const curMarginTop = (winW < 768 ? 10 : 48) * (1 - smoothT);
 
                 gsap.set(masterFrameRef.current, {
                   width: `${curW}px`,
@@ -1290,128 +1358,10 @@ export const ImperialFrameShowcase: React.FC = () => {
     ? isShortMobileViewport
       ? 'min(226px, 33vh)'
       : 'min(252px, 35vh)'
-    : 'min(480px, 66vh)';
-  const heroFrameMarginTop = isMobileViewport ? '10px' : '36px';
+    : 'min(468px, 65vh)';
+  const heroFrameMarginTop = isMobileViewport ? '10px' : '48px';
 
-  const renderHeroEditorial = () => (
-    <>
-      <div
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 7,
-          padding: isMobileViewport ? '4px 11px' : '5px 14px',
-          borderRadius: 9999,
-          background: 'rgba(255, 255, 255, 0.95)',
-          border: '1px solid rgba(139, 90, 43, 0.35)',
-          color: '#683b1d',
-          fontSize: isMobileViewport ? 9.5 : 11,
-          fontWeight: 800,
-          letterSpacing: isMobileViewport ? 1.1 : 1.5,
-          textTransform: 'uppercase',
-          marginBottom: isMobileViewport ? 7 : 12,
-          boxShadow: '0 4px 12px rgba(139, 90, 43, 0.1)',
-        }}
-      >
-        <Gift style={{ width: isMobileViewport ? 11 : 13, height: isMobileViewport ? 11 : 13, color: '#b45309' }} />
-        <span>HSCraft • Custom Photo &amp; Gift Store</span>
-      </div>
-
-      <h1
-        style={{
-          fontFamily: 'var(--font-heading, "Playfair Display", serif)',
-          fontSize: 'clamp(1.9rem, 3.4vw, 3rem)',
-          fontWeight: 700,
-          lineHeight: 1.15,
-          color: '#1c1917',
-          margin: '0 0 12px',
-          letterSpacing: '-0.02em',
-        }}
-      >
-        Personalized Frames &amp;{' '}
-        <span
-          style={{
-            fontStyle: 'italic',
-            color: '#8b5a2b',
-            background: 'linear-gradient(135deg, #8b5a2b 0%, #b88652 50%, #683b1d 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-          }}
-        >
-          Handcrafted Gifts
-        </span>
-      </h1>
-
-      <p
-        style={{
-          fontSize: '0.98rem',
-          lineHeight: 1.6,
-          color: '#57534e',
-          margin: '0 0 18px',
-          maxWidth: 620,
-        }}
-      >
-        Explore custom acrylic photo collages, photo frames, door nameplates, fridge magnets, keychains, and personalized gifts crafted for your favorite moments.
-      </p>
-
-      {/* Desktop & Tablet Static Feature Pills */}
-      <div
-        className="desktop-only-hero-pills"
-        style={{
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-          marginBottom: 18,
-        }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-          Acrylic Photo Frames
-        </span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-          Personalized Gifts
-        </span>
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#683b1d', background: 'rgba(139, 90, 43, 0.1)', padding: '4px 12px', borderRadius: 9999, border: '1px solid rgba(139, 90, 43, 0.25)' }}>
-          Nameplates &amp; Keychains
-        </span>
-      </div>
-
-      {/* Mobile-Only Direct Shopping & Customization CTAs */}
-      <div className="mobile-only-hero-actions">
-        <Link
-          href="/shop"
-          className="mobile-hero-cta-primary"
-          onClick={() => sounds.playPop(540)}
-        >
-          <Gift style={{ width: 13, height: 13 }} />
-          <span>Shop All Gifts</span>
-        </Link>
-        <Link
-          href="/shop?category=photo-frame"
-          className="mobile-hero-cta-secondary"
-          onClick={() => sounds.playPop(500)}
-        >
-          <Camera style={{ width: 13, height: 13 }} />
-          <span>Custom Frames</span>
-        </Link>
-      </div>
-
-      <div
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-          color: '#8b5a2b',
-          fontSize: isMobileViewport ? 10.5 : 12,
-          fontWeight: 700,
-        }}
-      >
-        <span className="pulse-dot-gold" />
-        <span>Scroll down to explore our framed collection</span>
-        <ChevronDown style={{ width: 14, height: 14 }} />
-      </div>
-    </>
-  );
+  const SLIDE_SHORT_LABELS = ['Wall Frames', 'Festive Hampers', 'Gift Boxes', 'Clocks & Decor'];
 
   const renderMobileGiftShowcase = () => (
     <>
@@ -1491,9 +1441,527 @@ export const ImperialFrameShowcase: React.FC = () => {
     </>
   );
 
+  const renderHeroBannerCarousel = (isCompactMobile: boolean) => (
+    <div
+      onTouchStart={(e) => {
+        const t = e.touches[0];
+        if (t) mobileBannerTouchRef.current = { x: t.clientX, y: t.clientY };
+      }}
+      onTouchEnd={(e) => {
+        const start = mobileBannerTouchRef.current;
+        const t = e.changedTouches[0];
+        mobileBannerTouchRef.current = null;
+        if (!start || !t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) < 28) return;
+        if (dx < 0) {
+          sounds.playPop(520);
+          setMobileBannerIdx((prev) => (prev + 1) % MOBILE_HERO_SLIDES.length);
+        } else {
+          sounds.playPop(460);
+          setMobileBannerIdx((prev) => (prev - 1 + MOBILE_HERO_SLIDES.length) % MOBILE_HERO_SLIDES.length);
+        }
+      }}
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: isCompactMobile ? 'clamp(255px, 64vw, 315px)' : '100%',
+        borderRadius: isCompactMobile ? 0 : 7,
+        overflow: 'hidden',
+        backgroundColor: '#f7ece0',
+        boxShadow: isCompactMobile ? undefined : 'inset 0 0 0 1px rgba(139, 90, 43, 0.22)',
+        touchAction: 'pan-y',
+      }}
+    >
+      {MOBILE_HERO_SLIDES.map((slide, idx) => {
+        const isActive = idx === mobileBannerIdx;
+        return (
+          <div
+            key={slide.id}
+            aria-hidden={!isActive}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              opacity: isActive ? 1 : 0,
+              pointerEvents: isActive ? 'auto' : 'none',
+              transition: 'opacity 0.6s ease',
+              backgroundColor: '#f7ece0',
+            }}
+          >
+            {/* Full-bleed studio gift banner artwork (zero human faces, gentle Ken Burns on desktop) */}
+            <img
+              src={slide.image}
+              alt={`${slide.titleLine1} ${slide.titleLine2}`}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: isCompactMobile ? '64% center' : 'right center',
+                transform: !isCompactMobile && isActive ? 'scale(1.03)' : 'scale(1)',
+                transition: 'transform 5.2s cubic-bezier(0.22, 1, 0.36, 1)',
+                display: 'block',
+              }}
+            />
+
+            {/* Soft warm cream left overlay keeping headline legible over full-bleed gift photo */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: isCompactMobile
+                  ? 'linear-gradient(90deg, rgba(247, 236, 224, 0.96) 0%, rgba(247, 236, 224, 0.88) 44%, rgba(247, 236, 224, 0.14) 68%, transparent 100%)'
+                  : 'linear-gradient(90deg, rgba(247, 236, 224, 0.96) 0%, rgba(247, 236, 224, 0.86) 36%, rgba(247, 236, 224, 0.16) 58%, transparent 78%)',
+                pointerEvents: 'none',
+                zIndex: 1,
+              }}
+            />
+
+            {/* Subtle Museum Acrylic Glass Shimmer Sweep (Desktop Frame Only) */}
+            {!isCompactMobile && (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background:
+                    'linear-gradient(120deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 26%, rgba(255, 255, 255, 0.12) 44%, rgba(255, 255, 255, 0) 64%)',
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                }}
+              />
+            )}
+
+            {/* LEFT COLUMN: CRISP EDITORIAL TYPOGRAPHY & CTAs */}
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 4,
+                height: '100%',
+                width: isCompactMobile ? '58%' : '48%',
+                padding: isCompactMobile ? '14px 6px 30px 14px' : '22px 16px 64px 36px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                alignItems: 'flex-start',
+                textAlign: 'left',
+                boxSizing: 'border-box',
+              }}
+            >
+              {!isCompactMobile && (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '4px 12px',
+                    borderRadius: 9999,
+                    background: 'rgba(255, 255, 255, 0.94)',
+                    border: '1px solid rgba(180, 140, 54, 0.38)',
+                    color: '#683b1d',
+                    fontSize: 10,
+                    fontWeight: 800,
+                    letterSpacing: 1.5,
+                    textTransform: 'uppercase',
+                    marginBottom: 10,
+                    boxShadow: '0 3px 10px rgba(82, 45, 20, 0.08)',
+                  }}
+                >
+                  <Sparkles style={{ width: 12, height: 12, color: '#b45309' }} />
+                  <span>HSCraft Store • Handcrafted Personalized Gifts</span>
+                </div>
+              )}
+
+              <h1
+                style={{
+                  fontFamily: 'var(--font-heading, "Playfair Display", Georgia, serif)',
+                  fontSize: isCompactMobile ? 'clamp(1.18rem, 4.9vw, 1.5rem)' : 'clamp(1.9rem, 2.9vw, 2.55rem)',
+                  fontWeight: 800,
+                  lineHeight: 1.08,
+                  color: '#29160a',
+                  margin: isCompactMobile ? '0 0 6px' : '0 0 10px',
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                {slide.titleLine1}
+                <br />
+                {slide.titleLine2}
+              </h1>
+
+              <p
+                style={{
+                  fontSize: isCompactMobile ? 'clamp(10.5px, 2.8vw, 12px)' : '0.94rem',
+                  lineHeight: 1.42,
+                  color: '#574336',
+                  margin: isCompactMobile ? '0 0 10px' : '0 0 16px',
+                  fontWeight: 500,
+                  maxWidth: isCompactMobile ? 195 : 400,
+                }}
+              >
+                {slide.subtitle}
+              </p>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: isCompactMobile ? 'column' : 'row',
+                  flexWrap: 'wrap',
+                  alignItems: isCompactMobile ? 'flex-start' : 'center',
+                  gap: isCompactMobile ? 6 : 10,
+                }}
+              >
+                <Link
+                  href={slide.primaryHref}
+                  onClick={() => sounds.playPop(540)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: isCompactMobile ? '7px 13px' : '10px 18px',
+                    borderRadius: 9999,
+                    background: 'linear-gradient(135deg, #991b1b 0%, #7f1d1d 100%)',
+                    color: '#ffffff',
+                    fontSize: isCompactMobile ? 11 : 12.5,
+                    fontWeight: 700,
+                    textDecoration: 'none',
+                    boxShadow: '0 6px 16px rgba(153, 27, 27, 0.28)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <span>{slide.primaryLabel}</span>
+                  <ArrowRight style={{ width: 13, height: 13 }} />
+                </Link>
+
+                {isCompactMobile ? (
+                  <Link
+                    href={slide.secondaryHref}
+                    onClick={() => sounds.playPop(500)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      padding: '6px 12px',
+                      borderRadius: 9999,
+                      background: 'rgba(255, 255, 255, 0.94)',
+                      border: '1px solid rgba(153, 27, 27, 0.35)',
+                      color: '#29160a',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                      boxShadow: '0 3px 10px rgba(0, 0, 0, 0.05)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Camera style={{ width: 12, height: 12, color: '#991b1b' }} />
+                    <span>{slide.secondaryLabel}</span>
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playPop(520);
+                      fileInputRef.current?.click();
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '9px 16px',
+                      borderRadius: 9999,
+                      background: 'rgba(255, 255, 255, 0.94)',
+                      border: '1.5px solid rgba(180, 140, 54, 0.55)',
+                      color: '#683b1d',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 12px rgba(82, 45, 20, 0.08)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <Camera style={{ width: 14, height: 14, color: '#b45309' }} />
+                    <span>{customUserPhoto ? 'Change Your Photo' : 'Try Your Photo Live'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Bottom Interactive Control: Sleek 4-Story Pill Dock on Desktop, Crisp Dots on Mobile */}
+      {!isCompactMobile ? (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 12,
+            left: 28,
+            right: 28,
+            zIndex: 8,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            pointerEvents: 'auto',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {MOBILE_HERO_SLIDES.map((s, idx) => {
+              const active = idx === mobileBannerIdx;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    sounds.playPop(500);
+                    setMobileBannerIdx(idx);
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '4px 10px 4px 4px',
+                    borderRadius: 9999,
+                    border: active ? '1.5px solid #991b1b' : '1px solid rgba(139, 90, 43, 0.25)',
+                    background: active ? 'rgba(255, 255, 255, 0.96)' : 'rgba(255, 251, 246, 0.82)',
+                    backdropFilter: 'blur(8px)',
+                    boxShadow: active ? '0 4px 14px rgba(153, 27, 27, 0.18)' : '0 2px 6px rgba(0,0,0,0.05)',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                  }}
+                >
+                  <img
+                    src={s.image}
+                    alt={SLIDE_SHORT_LABELS[idx]}
+                    style={{
+                      width: 28,
+                      height: 20,
+                      borderRadius: 6,
+                      objectFit: 'cover',
+                      objectPosition: 'right center',
+                      display: 'block',
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: active ? 800 : 600,
+                      color: active ? '#7f1d1d' : '#574336',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {SLIDE_SHORT_LABELS[idx]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 12px',
+              borderRadius: 9999,
+              background: 'rgba(255, 255, 255, 0.88)',
+              border: '1px solid rgba(180, 140, 54, 0.3)',
+              backdropFilter: 'blur(8px)',
+              color: '#683b1d',
+              fontSize: 11,
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span className="pulse-dot-gold" />
+            <span>Scroll down for 3D Gallery</span>
+            <ChevronDown style={{ width: 13, height: 13 }} />
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 10,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '4px 10px',
+            borderRadius: 9999,
+            background: 'rgba(255, 255, 255, 0.65)',
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          {MOBILE_HERO_SLIDES.map((s, idx) => {
+            const active = idx === mobileBannerIdx;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                aria-label={`Slide ${idx + 1}`}
+                onClick={() => {
+                  sounds.playPop(500);
+                  setMobileBannerIdx(idx);
+                }}
+                style={{
+                  width: active ? 18 : 7,
+                  height: 7,
+                  borderRadius: 9999,
+                  border: 'none',
+                  padding: 0,
+                  background: active ? '#991b1b' : 'rgba(153, 27, 27, 0.3)',
+                  transition: 'all 0.25s ease',
+                  cursor: 'pointer',
+                }}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  const renderFullScreenWoodenGallerySection = () => (
+    <section
+      id="section-fullscreen-gallery"
+      ref={dualGallerySectionRef}
+      style={{
+        position: 'relative',
+        height: isMobileViewport ? 'auto' : '220vh',
+        background: '#faf8f5',
+        borderBottom: '1px solid rgba(180, 140, 54, 0.15)',
+      }}
+    >
+      <div
+        style={{
+          position: isMobileViewport ? 'relative' : 'sticky',
+          top: 0,
+          width: '100%',
+          height: isMobileViewport ? 'min(570px, 84vh)' : '100vh',
+          minHeight: isMobileViewport ? 490 : undefined,
+          padding: isMobileViewport ? '14px 14px 14px' : undefined,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          boxSizing: 'border-box',
+        }}
+      >
+        {/* Salon Backdrop */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundImage: `linear-gradient(180deg, rgba(250, 248, 245, 0.88) 0%, rgba(253, 251, 247, 0.94) 100%), url('/assets/interior/luxury-salon.jpg')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center top',
+            opacity: 0.95,
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        />
+
+        {/* Museum Spotlight Beam */}
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'min(1380px, 98vw)',
+            height: '80%',
+            background:
+              'radial-gradient(ellipse at 50% 0%, rgba(254, 240, 138, 0.4) 0%, rgba(212, 175, 55, 0.14) 40%, transparent 75%)',
+            pointerEvents: 'none',
+            zIndex: 1,
+          }}
+        />
+
+        {/* Full-Screen Natural Wood Rails */}
+        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 18, background: 'linear-gradient(180deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '0 4px 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
+        <div style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', height: 18, background: 'linear-gradient(0deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '0 -4px 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
+        <div style={{ position: 'absolute', top: 0, left: 0, width: 18, height: '100%', background: 'linear-gradient(90deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '4px 0 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
+        <div style={{ position: 'absolute', top: 0, right: 0, width: 18, height: '100%', background: 'linear-gradient(270deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '-4px 0 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
+
+        {/* Top Engraved Crest */}
+        <div
+          className="portal-badge-banner"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            padding: '3px 28px',
+            background: '#ffffff',
+            border: '1px solid #8b5a2b',
+            borderRadius: '0 0 10px 10px',
+            color: '#683b1d',
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: 2,
+            textTransform: 'uppercase',
+            boxShadow: '0 4px 14px rgba(82, 45, 20, 0.2)',
+            zIndex: 40,
+          }}
+        >
+          HSCRAFT FEATURED FRAMES GALLERY
+        </div>
+
+        {/* 4 Golden Corner Brackets */}
+        <div className="portal-corner-bracket top-left" style={{ zIndex: 40 }} />
+        <div className="portal-corner-bracket top-right" style={{ zIndex: 40 }} />
+        <div className="portal-corner-bracket bottom-left" style={{ zIndex: 40 }} />
+        <div className="portal-corner-bracket bottom-right" style={{ zIndex: 40 }} />
+
+        {/* Shared Full-Screen Gallery Stage Content */}
+        <FullScreenGalleryStageContent
+          frames={liveFrames}
+          activeFrameIndex={activeFrameIndex}
+          setActiveFrameIndex={setActiveFrameIndex}
+          activeFrameIndexRef={activeFrameIndexRef}
+          setInspectFrame={setInspectFrame}
+          customUserPhoto={customUserPhoto}
+          fileInputRef={fileInputRef}
+          handleCustomPhotoUpload={handleCustomPhotoUpload}
+          handleAddActiveToCart={handleAddActiveToCart}
+          isAddedToCart={isAddedToCart}
+        />
+      </div>
+    </section>
+  );
+
   return (
     <div className="imperial-dual-showcase-container" style={{ position: 'relative', width: '100%' }}>
-      {!isDualMode && !isMobileViewport ? (
+      {isMobileViewport ? (
+        <>
+          {/* MOBILE EDITORIAL HERO CAROUSEL (4 Lifestyle Slides + Categories + Popular Gifts) */}
+          <section
+            id="section-mobile-editorial-hero"
+            style={{
+              position: 'relative',
+              width: '100%',
+              background: 'linear-gradient(180deg, #faf3eb 0%, #faf8f5 100%)',
+              paddingBottom: 8,
+            }}
+          >
+            {renderHeroBannerCarousel(true)}
+
+            <div className="mobile-only-hero-showcase" style={{ marginTop: 10, paddingBottom: 14 }}>
+              {renderMobileGiftShowcase()}
+            </div>
+          </section>
+
+          <HomeCategoriesSection />
+
+          {/* Mobile: Full-Screen Framed Photo-Frame Showcase Directly Below Categories (non-sticky, swipeable) */}
+          {renderFullScreenWoodenGallerySection()}
+        </>
+      ) : !isDualMode && !isMobileViewport ? (
         <>
           {/* ========================================================
               MODE 1: UNIFIED SINGLE STAGE ("PEHLE WALA")
@@ -1566,7 +2034,7 @@ export const ImperialFrameShowcase: React.FC = () => {
               className="hanging-chains-layer"
               style={{
                 position: 'absolute',
-                top: -16,
+                top: -2,
                 left: 0,
                 width: '100%',
                 display: 'flex',
@@ -1624,12 +2092,12 @@ export const ImperialFrameShowcase: React.FC = () => {
                   position: 'relative',
                   width: '100%',
                   height: '100%',
-                  backgroundColor: '#ffffff',
-                  background: 'linear-gradient(180deg, #ffffff 0%, #faf8f5 100%)',
+                  backgroundColor: '#faf5ec',
+                  background: 'linear-gradient(145deg, #fcf8f2 0%, #efe5d5 100%)',
                   borderRadius: 10,
-                  padding: '22px 36px',
+                  padding: 10,
                   boxShadow:
-                    'inset 0 2px 10px rgba(0, 0, 0, 0.06), inset 0 0 0 1px rgba(180, 140, 54, 0.25), 0 1px 3px rgba(0,0,0,0.04)',
+                    'inset 0 2px 10px rgba(82, 45, 20, 0.16), inset 0 0 0 1px rgba(180, 140, 54, 0.45), 0 1px 3px rgba(0,0,0,0.06)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -1637,21 +2105,16 @@ export const ImperialFrameShowcase: React.FC = () => {
                   overflow: 'hidden',
                 }}
               >
-                {/* Hero Editorial Content */}
                 <div
                   ref={heroContentRef}
                   style={{
                     position: 'relative',
                     zIndex: 5,
                     width: '100%',
-                    maxWidth: 820,
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
+                    height: '100%',
                   }}
                 >
-                  {renderHeroEditorial()}
+                  {renderHeroBannerCarousel(false)}
                 </div>
 
                 {/* THE COMPLETE GALLERY STAGE (FADES IN AS FRAME EXPANDS) */}
@@ -1842,12 +2305,12 @@ export const ImperialFrameShowcase: React.FC = () => {
                   position: 'relative',
                   width: '100%',
                   height: '100%',
-                  backgroundColor: '#ffffff',
-                  background: 'linear-gradient(180deg, #ffffff 0%, #faf8f5 100%)',
+                  backgroundColor: '#faf5ec',
+                  background: 'linear-gradient(145deg, #fcf8f2 0%, #efe5d5 100%)',
                   borderRadius: 10,
-                  padding: '22px 36px',
+                  padding: 10,
                   boxShadow:
-                    'inset 0 2px 10px rgba(0, 0, 0, 0.06), inset 0 0 0 1px rgba(180, 140, 54, 0.25), 0 1px 3px rgba(0,0,0,0.04)',
+                    'inset 0 2px 10px rgba(82, 45, 20, 0.16), inset 0 0 0 1px rgba(180, 140, 54, 0.45), 0 1px 3px rgba(0,0,0,0.06)',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
@@ -1860,14 +2323,10 @@ export const ImperialFrameShowcase: React.FC = () => {
                     position: 'relative',
                     zIndex: 5,
                     width: '100%',
-                    maxWidth: 820,
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
+                    height: '100%',
                   }}
                 >
-                  {renderHeroEditorial()}
+                  {renderHeroBannerCarousel(false)}
                 </div>
               </div>
             </div>
@@ -1881,112 +2340,7 @@ export const ImperialFrameShowcase: React.FC = () => {
           <HomeCategoriesSection />
 
           {/* SECTION 2: THE FULL-SCREEN WOODEN GALLERY PORTAL */}
-          <section
-            id="section-fullscreen-gallery"
-            ref={dualGallerySectionRef}
-            style={{
-              position: 'relative',
-              height: isMobileViewport ? 'auto' : '220vh',
-              background: '#faf8f5',
-              borderBottom: '1px solid rgba(180, 140, 54, 0.15)',
-            }}
-          >
-            <div
-              style={{
-                position: isMobileViewport ? 'relative' : 'sticky',
-                top: 0,
-                width: '100%',
-                height: isMobileViewport ? 'min(545px, 82vh)' : '100vh',
-                minHeight: isMobileViewport ? 470 : undefined,
-                overflow: 'hidden',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                boxSizing: 'border-box',
-              }}
-            >
-              {/* Salon Backdrop */}
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  backgroundImage: `linear-gradient(180deg, rgba(250, 248, 245, 0.88) 0%, rgba(253, 251, 247, 0.94) 100%), url('/assets/interior/luxury-salon.jpg')`,
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center top',
-                  opacity: 0.95,
-                  pointerEvents: 'none',
-                  zIndex: 0,
-                }}
-              />
-
-              {/* Museum Spotlight Beam */}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: 'min(1380px, 98vw)',
-                  height: '80%',
-                  background:
-                    'radial-gradient(ellipse at 50% 0%, rgba(254, 240, 138, 0.4) 0%, rgba(212, 175, 55, 0.14) 40%, transparent 75%)',
-                  pointerEvents: 'none',
-                  zIndex: 1,
-                }}
-              />
-
-              {/* Full-Screen Natural Wood Rails */}
-              <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 18, background: 'linear-gradient(180deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '0 4px 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
-              <div style={{ position: 'absolute', bottom: 0, left: 0, width: '100%', height: 18, background: 'linear-gradient(0deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '0 -4px 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
-              <div style={{ position: 'absolute', top: 0, left: 0, width: 18, height: '100%', background: 'linear-gradient(90deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '4px 0 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
-              <div style={{ position: 'absolute', top: 0, right: 0, width: 18, height: '100%', background: 'linear-gradient(270deg, #522d14 0%, #7c4a27 50%, #683b1d 100%)', boxShadow: '-4px 0 10px rgba(0,0,0,0.25)', zIndex: 35 }} />
-
-              {/* Top Engraved Crest */}
-              <div
-                className="portal-badge-banner"
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  padding: '3px 28px',
-                  background: '#ffffff',
-                  border: '1px solid #8b5a2b',
-                  borderRadius: '0 0 10px 10px',
-                  color: '#683b1d',
-                  fontSize: 10,
-                  fontWeight: 800,
-                  letterSpacing: 2,
-                  textTransform: 'uppercase',
-                  boxShadow: '0 4px 14px rgba(82, 45, 20, 0.2)',
-                  zIndex: 40,
-                }}
-              >
-                HSCRAFT FEATURED FRAMES GALLERY
-              </div>
-
-              {/* 4 Golden Corner Brackets */}
-              <div className="portal-corner-bracket top-left" style={{ zIndex: 40 }} />
-              <div className="portal-corner-bracket top-right" style={{ zIndex: 40 }} />
-              <div className="portal-corner-bracket bottom-left" style={{ zIndex: 40 }} />
-              <div className="portal-corner-bracket bottom-right" style={{ zIndex: 40 }} />
-
-              {/* Shared Full-Screen Gallery Stage Content */}
-              <FullScreenGalleryStageContent
-                frames={liveFrames}
-                activeFrameIndex={activeFrameIndex}
-                setActiveFrameIndex={setActiveFrameIndex}
-                activeFrameIndexRef={activeFrameIndexRef}
-                setInspectFrame={setInspectFrame}
-                customUserPhoto={customUserPhoto}
-                fileInputRef={fileInputRef}
-                handleCustomPhotoUpload={handleCustomPhotoUpload}
-                handleAddActiveToCart={handleAddActiveToCart}
-                isAddedToCart={isAddedToCart}
-              />
-            </div>
-          </section>
+          {renderFullScreenWoodenGallerySection()}
         </>
       )}
 

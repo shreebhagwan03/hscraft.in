@@ -9360,6 +9360,26 @@ body {
     }
 }
 
+@keyframes hangingFramePendulum {
+    0% {
+        transform: translateX(-8px) rotate(-0.85deg);
+    }
+
+    50% {
+        transform: translateX(0px) rotate(0deg);
+    }
+
+    100% {
+        transform: translateX(8px) rotate(0.85deg);
+    }
+}
+
+.natural-wood-master-frame:not(.is-expanded) {
+    transform-origin: 50% -44px;
+    animation: hangingFramePendulum 3.8s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
 .pdp-v2-physical-frame.frame-size-petite {
     width: 365px;
     height: 445px;
@@ -17752,6 +17772,10 @@ body {
     transform: scale(1.08);
 }
 
+.royal-lotus-button-trigger:hover {
+    transform: scale(1.08) translateY(-2px);
+}
+
 .royal-lotus-button-trigger:active {
     transform: scale(0.92);
 }
@@ -19291,6 +19315,10 @@ a {
         height: 335px !important;
     }
 
+    .pdp-slot-replace-pill {
+        display: none !important;
+    }
+
     .pdp-simple-bestseller-badge {
         top: 8px !important;
         left: 8px !important;
@@ -19549,8 +19577,8 @@ a {
         flex-direction: column;
         width: 100%;
         max-width: 440px;
-        margin-top: 10px;
-        padding: 0 12px 76px;
+        margin: 10px auto 0;
+        padding: 0 12px 16px;
         gap: 10px;
         position: relative;
         z-index: 12;

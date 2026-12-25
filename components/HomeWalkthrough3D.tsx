@@ -70,9 +70,9 @@ export const HomeWalkthrough3D: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Scroll listener for sticky 3D walkthrough
+  // Scroll listener for sticky 3D walkthrough (desktop/tablet only; mobile uses crisp 2-col showcase grid)
   useEffect(() => {
-    if (activeMode !== '3d') return;
+    if (isMobile || activeMode !== '3d') return;
 
     let ticking = false;
     const handleScroll = () => {
@@ -126,7 +126,7 @@ export const HomeWalkthrough3D: React.FC = () => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [activeMode]);
+  }, [activeMode, isMobile]);
 
   const handleQuickAdd = async (product: Product, e: React.MouseEvent) => {
     e.preventDefault();
@@ -176,37 +176,39 @@ export const HomeWalkthrough3D: React.FC = () => {
           </p>
         </div>
 
-        {/* View Switcher */}
-        <div className="home-3d-mode-container">
-          <button
-            type="button"
-            className={`home-mode-btn ${activeMode === '3d' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveMode('3d');
-              sounds.playPop(520);
-            }}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>3D Showcase</span>
-          </button>
-          <button
-            type="button"
-            className={`home-mode-btn ${activeMode === 'grid' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveMode('grid');
-              sounds.playPop(480);
-            }}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Grid View</span>
-          </button>
-        </div>
+        {/* View Switcher (Desktop/Tablet only; Mobile renders clean 2-col grid directly) */}
+        {!isMobile && (
+          <div className="home-3d-mode-container">
+            <button
+              type="button"
+              className={`home-mode-btn ${activeMode === '3d' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveMode('3d');
+                sounds.playPop(520);
+              }}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>3D Showcase</span>
+            </button>
+            <button
+              type="button"
+              className={`home-mode-btn ${activeMode === 'grid' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveMode('grid');
+                sounds.playPop(480);
+              }}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Grid View</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ===================================================================== */}
-      {/* 3D WALKTHROUGH TRACK (STICKY PINNED STAGE)                            */}
+      {/* 3D WALKTHROUGH TRACK (STICKY PINNED STAGE — DESKTOP / TABLET ONLY)    */}
       {/* ===================================================================== */}
-      {activeMode === '3d' && (
+      {!isMobile && activeMode === '3d' && (
         <div ref={trackRef} className="pdp-3d-scroll-track" style={{ height: '390vh' }}>
           <div className="pdp-3d-sticky-viewport">
 
@@ -247,12 +249,6 @@ export const HomeWalkthrough3D: React.FC = () => {
                 ))}
                 <span className="pdp-3d-hud-step-text">
                   {focusedIndex + 1} / {EXHIBIT_SLOTS.length}
-                </span>
-              </div>
-
-              <div className="pdp-3d-hud-right">
-                <span className="pdp-3d-hud-meter">
-                  Scroll: {Math.round(scrollProgress * 100)}%
                 </span>
               </div>
             </div>
@@ -482,10 +478,17 @@ export const HomeWalkthrough3D: React.FC = () => {
       )}
 
       {/* ===================================================================== */}
-      {/* STANDARD SHOWCASE GRID MODE                                           */}
+      {/* STANDARD SHOWCASE GRID MODE (ALWAYS ON MOBILE, OPTIONAL ON DESKTOP)   */}
       {/* ===================================================================== */}
-      {activeMode === 'grid' && (
-        <div className="pdp-3d-standard-grid" style={{ maxWidth: 1280, margin: '20px auto 0', padding: '0 20px' }}>
+      {(isMobile || activeMode === 'grid') && (
+        <div
+          className="pdp-3d-standard-grid"
+          style={{
+            maxWidth: 1280,
+            margin: isMobile ? '12px auto 0' : '20px auto 0',
+            padding: isMobile ? '0 12px' : '0 20px',
+          }}
+        >
           <div className="pdp-rec-grid">
             {tourProducts.map((item) => {
               const itemDiscount = Math.round(

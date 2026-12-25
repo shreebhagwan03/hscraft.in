@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowUp, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { sounds } from '@/lib/audio';
 
 interface PetalParticle {
@@ -445,11 +445,11 @@ export const BalloonBackToTop: React.FC = () => {
               }}
             >
               <Sparkles style={{ width: 13, height: 13, color: '#fde047' }} />
-              <span>Touch the Magic Lotus to Fly Up!</span>
+              <span>Back to Top</span>
             </div>
           )}
 
-          {/* THE 3D ROYAL LOTUS FLOWER BUTTON */}
+          {/* CRYSTAL SAKURA GLOBE BACK-TO-TOP BUTTON */}
           {!isBlooming ? (
             <button
               onClick={handleLotusClick}
@@ -464,147 +464,41 @@ export const BalloonBackToTop: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '68px',
-                height: '68px',
+                width: '74px',
+                height: '74px',
                 animation: 'royalLotusFloat 3.2s ease-in-out infinite alternate',
                 outline: 'none',
+                filter: 'drop-shadow(0 10px 22px rgba(120, 62, 24, 0.28))',
+                transition: 'transform 0.25s ease, filter 0.25s ease',
               }}
             >
-              {/* Golden Ambient Halo & Aura */}
+              {/* Soft Warm Rose-Gold Ambient Aura */}
               <div
                 style={{
                   position: 'absolute',
-                  inset: '-12px',
+                  inset: '-6px',
                   borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(212, 175, 55, 0.45) 0%, rgba(244, 63, 94, 0.2) 45%, transparent 70%)',
-                  filter: 'blur(10px)',
+                  background:
+                    'radial-gradient(circle, rgba(251, 207, 232, 0.45) 0%, rgba(212, 175, 55, 0.22) 48%, transparent 72%)',
+                  filter: 'blur(8px)',
                   pointerEvents: 'none',
                   zIndex: 0,
                 }}
               />
-
-              {/* TIER 1: OUTER 24K GOLD SEPALS (8 Petals radiating) */}
-              <div
-                className="lotus-outer-ring"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'transform 0.3s ease',
-                }}
-              >
-                {[...Array(8)].map((_, i) => {
-                  const angle = (i * 360) / 8;
-                  return (
-                    <div
-                      key={`outer-${i}`}
-                      style={{
-                        position: 'absolute',
-                        width: '18px',
-                        height: '32px',
-                        borderRadius: '50% 50% 30% 30% / 70% 70% 30% 30%',
-                        background: 'linear-gradient(180deg, #fef08a 0%, #d4af37 55%, #78350f 100%)',
-                        boxShadow: '0 3px 8px rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(255, 255, 255, 0.7)',
-                        border: '0.8px solid rgba(254, 240, 138, 0.8)',
-                        transform: `rotate(${angle}deg) translateY(-18px)`,
-                        transformOrigin: 'bottom center',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-
-              {/* TIER 2: MIDDLE VELVET ROSE & RUBY PETALS (8 Petals offset by 22.5 deg) */}
-              <div
-                className="lotus-middle-ring"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'transform 0.3s ease',
-                }}
-              >
-                {[...Array(8)].map((_, i) => {
-                  const angle = (i * 360) / 8 + 22.5;
-                  return (
-                    <div
-                      key={`mid-${i}`}
-                      style={{
-                        position: 'absolute',
-                        width: '16px',
-                        height: '28px',
-                        borderRadius: '50% 50% 30% 30% / 65% 65% 35% 35%',
-                        background: 'linear-gradient(180deg, #fbcfe8 0%, #e11d48 60%, #9f1239 100%)',
-                        boxShadow: '0 3px 6px rgba(159, 18, 57, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.5)',
-                        border: '0.6px solid rgba(254, 205, 211, 0.6)',
-                        transform: `rotate(${angle}deg) translateY(-14px)`,
-                        transformOrigin: 'bottom center',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-
-              {/* TIER 3: INNER GOLDEN COROLLA (6 Delicate Petals) */}
-              <div
-                className="lotus-inner-ring"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'transform 0.3s ease',
-                }}
-              >
-                {[...Array(6)].map((_, i) => {
-                  const angle = (i * 360) / 6;
-                  return (
-                    <div
-                      key={`inner-${i}`}
-                      style={{
-                        position: 'absolute',
-                        width: '13px',
-                        height: '22px',
-                        borderRadius: '50% 50% 30% 30%',
-                        background: 'linear-gradient(180deg, #ffffff 0%, #fef08a 40%, #d4af37 100%)',
-                        boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
-                        transform: `rotate(${angle}deg) translateY(-10px)`,
-                        transformOrigin: 'bottom center',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-
-              {/* CENTER JEWEL CORE: AMBER GOLDEN PEARL WITH "TOP" */}
-              <div
-                className="lotus-center-pearl"
+              <img
+                src="/assets/back-to-top-globe.png"
+                alt="Back to Top"
+                draggable={false}
                 style={{
                   position: 'relative',
-                  zIndex: 10,
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #1c1917 0%, #292524 100%)',
-                  border: '1.8px solid #fde047',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.5), inset 0 2px 3px rgba(255, 255, 255, 0.4), 0 0 14px rgba(212, 175, 55, 0.6)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#fef08a',
+                  zIndex: 2,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  display: 'block',
+                  pointerEvents: 'none',
                 }}
-              >
-                <ArrowUp style={{ width: 14, height: 14, strokeWidth: 3.2 }} />
-                <span style={{ fontSize: '7.5px', fontWeight: 900, letterSpacing: 0.8, marginTop: -2 }}>
-                  TOP
-                </span>
-              </div>
+              />
             </button>
           ) : (
             // RADIANT LOTUS BLOOM BURST ANIMATION

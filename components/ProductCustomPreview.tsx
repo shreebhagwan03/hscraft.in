@@ -720,6 +720,7 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                 {!compact && isSel && onSlotChangeClick && (
                   <button
                     type="button"
+                    className="pdp-slot-replace-pill"
                     onClick={(e) => onSlotChangeClick(idx, e)}
                     style={{
                       position: 'absolute',
@@ -727,13 +728,13 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                       right: 4,
                       border: 'none',
                       borderRadius: 999,
-                      background: 'rgba(255,255,255,0.94)',
+                      background: 'rgba(255,255,255,0.92)',
                       color: '#78350f',
-                      fontSize: 9,
+                      fontSize: 8.5,
                       fontWeight: 800,
-                      padding: '2px 7px',
+                      padding: '2px 6px',
                       cursor: 'pointer',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.22)',
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                     }}
                   >
                     ↻ Replace #{idx + 1}
