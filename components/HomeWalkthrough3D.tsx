@@ -9,6 +9,7 @@ import { useCatalog } from '@/context/CatalogContext';
 import { isPhotoCustomizableProduct, isClockItem } from '@/lib/photo-utils';
 import { ClockPhotoDialPreview } from './ClockPhotoDialPreview';
 import { ProductCustomPreview } from './ProductCustomPreview';
+import { CompactProductCard } from './CompactProductCard';
 import { sounds } from '@/lib/audio';
 import {
   Sparkles,
@@ -490,102 +491,9 @@ export const HomeWalkthrough3D: React.FC = () => {
           }}
         >
           <div className="pdp-rec-grid">
-            {tourProducts.map((item) => {
-              const itemDiscount = Math.round(
-                ((item.originalPrice - item.price) / item.originalPrice) * 100
-              );
-              const isAdded = addedId === item.id;
-              return (
-                <div
-                  key={item.id}
-                  className="pdp-rec-card"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => {
-                    sounds.playPop(540);
-                    router.push(`/product/${item.id}`);
-                  }}
-                >
-                  <div className="pdp-rec-card-media">
-                    <ProductCustomPreview
-                      product={item}
-                      customPhoto={customPhoto}
-                      customPhotos={customPhotos}
-                      photoZoom={photoZoom}
-                      photoPan={photoPan}
-                    />
-                    <span className="pdp-rec-badge">{item.badge}</span>
-                    <button
-                      type="button"
-                      className="pdp-rec-wish-btn"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        sounds.playPop(480);
-                        toggleWishlist(item.id);
-                      }}
-                      title="Wishlist"
-                    >
-                      <Heart
-                        className={`w-3.5 h-3.5 ${
-                          isWishlisted(item.id)
-                            ? 'fill-rose-500 text-rose-500'
-                            : 'text-stone-700'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="pdp-rec-body">
-                    <Link
-                      href={`/product/${item.id}`}
-                      className="pdp-rec-item-title"
-                      title={item.title}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {item.title}
-                    </Link>
-
-                    <div className="pdp-rec-rating-row">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      <span style={{ fontWeight: 800, color: '#1c1917' }}>{item.rating || 5.0}</span>
-                      <span>({item.reviews || 120})</span>
-                    </div>
-
-                    <div className="pdp-rec-price-row">
-                      <span className="curr-price">₹{item.price.toLocaleString('en-IN')}</span>
-                      <span className="orig-price">₹{item.originalPrice.toLocaleString('en-IN')}</span>
-                      {itemDiscount > 0 && <span className="save-tag">Save {itemDiscount}%</span>}
-                    </div>
-
-                    <div className="pdp-rec-actions">
-                      <button
-                        type="button"
-                        className={`pdp-rec-btn-add ${isAdded ? 'added' : ''}`}
-                        onClick={(e) => handleQuickAdd(item, e)}
-                      >
-                        {isAdded ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                        )}
-                        <span>{isAdded ? 'Added' : 'Add to Cart'}</span>
-                      </button>
-                      <Link
-                        href={`/product/${item.id}`}
-                        className="pdp-rec-btn-buy"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          sounds.playPop(560);
-                        }}
-                      >
-                        <span>Buy Now</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {tourProducts.map((item) => (
+              <CompactProductCard key={item.id} product={item} />
+            ))}
           </div>
         </div>
       )}

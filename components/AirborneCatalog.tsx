@@ -14,7 +14,7 @@ import { ProductCustomPreview } from './ProductCustomPreview';
 import { Quick3DProduct } from './Quick3DModal';
 import {
   Sparkles,
-  ShoppingBag,
+  ShoppingCart,
   Eye,
   Star,
   Heart,
@@ -229,12 +229,20 @@ const FloatingTiltCard: React.FC<{
         <div className="airborne-card-bottom-row">
           <div className="airborne-card-pricing">
             <div className="airborne-price-line">
-              <span className="airborne-card-cur-price">
-                ₹{product.price.toLocaleString('en-IN')}
-              </span>
-              {product.originalPrice > product.price && (
-                <span className="airborne-card-orig-price">
-                  ₹{product.originalPrice.toLocaleString('en-IN')}
+              {product.price > 0 ? (
+                <>
+                  <span className="airborne-card-cur-price">
+                    ₹{product.price.toLocaleString('en-IN')}
+                  </span>
+                  {product.originalPrice > product.price && (
+                    <span className="airborne-card-orig-price">
+                      ₹{product.originalPrice.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="airborne-card-cur-price" style={{ fontSize: '0.82rem', color: '#991b1b' }}>
+                  Custom Price
                 </span>
               )}
             </div>
@@ -244,18 +252,14 @@ const FloatingTiltCard: React.FC<{
             <button
               onClick={handleAdd}
               className={`airborne-mini-add-btn ${added ? 'added' : ''}`}
+              aria-label="Add to Cart"
               title="Add to Cart"
+              style={{ width: 34, padding: '6px 0', justifyContent: 'center' }}
             >
               {added ? (
-                <>
-                  <Check style={{ width: 13, height: 13 }} />
-                  <span>Added</span>
-                </>
+                <Check style={{ width: 14, height: 14 }} />
               ) : (
-                <>
-                  <ShoppingBag style={{ width: 13, height: 13 }} />
-                  <span>Add</span>
-                </>
+                <ShoppingCart style={{ width: 14, height: 14 }} />
               )}
             </button>
             <button
@@ -268,7 +272,7 @@ const FloatingTiltCard: React.FC<{
               className="airborne-mini-buy-btn"
               title="Buy Now"
             >
-              <span>Buy</span>
+              <span>Buy Now</span>
               <ArrowRight style={{ width: 12, height: 12 }} />
             </button>
           </div>

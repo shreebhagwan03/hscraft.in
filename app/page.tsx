@@ -9,6 +9,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ImperialFrameShowcase } from '@/components/ImperialFrameShowcase';
 import { TumblingGiftBagSection } from '@/components/TumblingGiftBagSection';
 import { HomeWalkthrough3D } from '@/components/HomeWalkthrough3D';
+import { SignatureCategoryShowcase } from '@/components/SignatureCategoryShowcase';
 import { MagicToyChestSection } from '@/components/MagicToyChestSection';
 import { AirborneCatalog } from '@/components/AirborneCatalog';
 import { Quick3DModal, Quick3DProduct } from '@/components/Quick3DModal';
@@ -206,6 +207,11 @@ export default function HomePage() {
       <section id="section-3d-walkthrough" style={{ position: 'relative' }}>
         <HomeWalkthrough3D />
       </section>
+
+      {/* ========================================================
+          ALTERNATING CATEGORY SHOWCASE (DESKTOP 3-CARD TRACK / MOBILE SWIPE)
+          ======================================================== */}
+      <SignatureCategoryShowcase />
 
       {/* ========================================================
           SECTION 5: THE MAGIC TOY CHEST ATELIER

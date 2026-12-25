@@ -12,7 +12,8 @@ import { sounds } from '@/lib/audio';
 import {
   Gift,
   Sparkles,
-  ShoppingBag,
+  ShoppingCart,
+  Heart,
   Star,
   ChevronRight,
   ChevronLeft,
@@ -141,7 +142,7 @@ export const TumblingGiftBagSection: React.FC = () => {
   // 3D Mouse Tilt for Closed Chest
   const [mouseTilt, setMouseTilt] = useState({ x: 0, y: 0 });
 
-  const { addToCart, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
+  const { addToCart, isWishlisted, toggleWishlist, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
   const { products: firestoreProducts } = useCatalog();
   const bagProducts: BagProduct[] = React.useMemo(() => {
     const giftOnly = firestoreProducts
@@ -1032,23 +1033,43 @@ export const TumblingGiftBagSection: React.FC = () => {
                     />
 
                     {/* Badge */}
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 8,
-                        left: 8,
-                        padding: '3px 8px',
-                        borderRadius: 9999,
-                        background: 'rgba(255, 255, 255, 0.94)',
-                        border: '1px solid rgba(180, 140, 54, 0.3)',
-                        color: '#78350f',
-                        fontSize: 9,
-                        fontWeight: 800,
-                        textTransform: 'uppercase',
+                    {prod.badge && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: 8,
+                          padding: '3px 8px',
+                          borderRadius: 9999,
+                          background: 'rgba(255, 255, 255, 0.94)',
+                          border: '1px solid rgba(180, 140, 54, 0.3)',
+                          color: '#78350f',
+                          fontSize: 9,
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {prod.badge}
+                      </span>
+                    )}
+
+                    {/* Wishlist button */}
+                    <button
+                      type="button"
+                      className={`pdp-rec-wish-btn ${isWishlisted(prod.id) ? 'active' : ''}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        sounds.playPop(480);
+                        toggleWishlist(prod.id);
                       }}
+                      title={isWishlisted(prod.id) ? 'Remove from Wishlist' : 'Add to Wishlist'}
+                      aria-label="Wishlist"
                     >
-                      {prod.badge}
-                    </span>
+                      <Heart
+                        className={`w-3.5 h-3.5 ${isWishlisted(prod.id) ? 'fill-rose-500 text-rose-500' : 'text-stone-700'}`}
+                      />
+                    </button>
                   </Link>
 
                   {/* Product Details */}
@@ -1096,34 +1117,52 @@ export const TumblingGiftBagSection: React.FC = () => {
                       {prod.specs}
                     </p>
 
-                    {/* Price & Add to Bag / View Details */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    {/* Price & Icon-Only Cart + Buy Now */}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                          <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#b45309' }}>
-                            ₹{prod.price}
-                          </span>
-                          <span style={{ fontSize: '0.85rem', color: '#a8a29e', textDecoration: 'line-through' }}>
-                            ₹{prod.originalPrice}
-                          </span>
+                          {prod.price > 0 ? (
+                            <>
+                              <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#1c1917' }}>
+                                ₹{prod.price}
+                              </span>
+                              {prod.originalPrice > prod.price && (
+                                <span style={{ fontSize: '0.82rem', color: '#a8a29e', textDecoration: 'line-through' }}>
+                                  ₹{prod.originalPrice}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#991b1b' }}>Custom Price</span>
+                          )}
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleAddToCart(prod);
                           }}
-                          className="btn-luxury-primary"
-                          style={{
-                            padding: '6px 12px',
-                            fontSize: 11,
+                          className={`pdp-rec-btn-add icon-only ${cardIsAdded ? 'added' : ''}`}
+                          aria-label="Add to Cart"
+                          title="Add to Cart"
+                        >
+                          {cardIsAdded ? <Check style={{ width: 15, height: 15 }} /> : <ShoppingCart style={{ width: 15, height: 15 }} />}
+                        </button>
+                        <Link
+                          href={`/product/${prod.id}`}
+                          className="pdp-rec-btn-buy"
+                          style={{ height: 32, padding: '0 12px', fontSize: 11.5 }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            sounds.playPop(540);
                           }}
                         >
-                          <ShoppingBag style={{ width: 12, height: 12 }} />
-                          <span>{cardIsAdded ? 'Added ✓' : 'Add to Cart'}</span>
-                        </button>
+                          <span>Buy Now</span>
+                          <ArrowRight style={{ width: 12, height: 12 }} />
+                        </Link>
                       </div>
                     </div>
                   </div>

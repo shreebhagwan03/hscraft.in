@@ -35,6 +35,7 @@ import {
   getOverlaySurfaceOverlayStyle,
 } from '@/components/ProductCustomPreview';
 import { ProductStudioMockup } from '@/components/ProductStudioMockup';
+import { CompactProductCard } from '@/components/CompactProductCard';
 import {
   FrameCustomStudioPanel,
   CustomTextLayer,
@@ -3844,96 +3845,9 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="pdp-rec-grid">
-            {relatedFrames.map((item) => {
-              const itemDiscount = Math.round(
-                ((item.originalPrice - item.price) / item.originalPrice) * 100
-              );
-              return (
-                <div
-                  key={item.id}
-                  className="pdp-rec-card"
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => {
-                    sounds.playPop(480);
-                    router.push(`/product/${item.id}`);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      sounds.playPop(480);
-                      router.push(`/product/${item.id}`);
-                    }
-                  }}
-                >
-                  <div className="pdp-rec-card-media">
-                    <ProductCustomPreview
-                      product={item}
-                      customPhoto={customPhoto}
-                      customPhotos={customPhotos}
-                      photoZoom={photoZoom}
-                      photoPan={photoPan}
-                      imgStyle={
-                        item.category === 'wall-clocks'
-                          ? { objectFit: 'contain', background: '#ffffff', padding: 8 }
-                          : undefined
-                      }
-                    />
-                    <span className="pdp-rec-badge">{item.badge}</span>
-                    <button
-                      className="pdp-rec-wish-btn"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        sounds.playPop(480);
-                        toggleWishlist(item.id);
-                      }}
-                      title="Wishlist"
-                    >
-                      <Heart
-                        className={`w-3.5 h-3.5 ${isWishlisted(item.id)
-                          ? 'fill-rose-500 text-rose-500'
-                          : 'text-stone-700'
-                          }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="pdp-rec-body">
-                    <Link
-                      href={`/product/${item.id}`}
-                      className="pdp-rec-item-title"
-                      title={item.title}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        sounds.playPop(480);
-                      }}
-                    >
-                      {item.title}
-                    </Link>
-
-                    <div className="pdp-rec-price-row">
-                      <span className="curr-price">₹{item.price.toLocaleString('en-IN')}</span>
-                      {itemDiscount > 0 && item.originalPrice > item.price && (
-                        <>
-                          <span className="orig-price">₹{item.originalPrice.toLocaleString('en-IN')}</span>
-                          <span className="save-tag">Save {itemDiscount}%</span>
-                        </>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="pdp-rec-btn-add"
-                      onClick={(e) => handleQuickAdd(item, e)}
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Add to Cart</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {relatedFrames.map((item) => (
+              <CompactProductCard key={item.id} product={item} />
+            ))}
           </div>
         </div>
 
@@ -3957,91 +3871,9 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="pdp-rec-grid">
-            {relatedHampers.map((item) => {
-              const itemDiscount = Math.round(
-                ((item.originalPrice - item.price) / item.originalPrice) * 100
-              );
-              return (
-                <div
-                  key={item.id}
-                  className="pdp-rec-card"
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => {
-                    sounds.playPop(480);
-                    router.push(`/product/${item.id}`);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      sounds.playPop(480);
-                      router.push(`/product/${item.id}`);
-                    }
-                  }}
-                >
-                  <div className="pdp-rec-card-media">
-                    <ProductCustomPreview
-                      product={item}
-                      customPhoto={customPhoto}
-                      customPhotos={customPhotos}
-                      photoZoom={photoZoom}
-                      photoPan={photoPan}
-                    />
-                    <span className="pdp-rec-badge">{item.badge}</span>
-                    <button
-                      className="pdp-rec-wish-btn"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        sounds.playPop(480);
-                        toggleWishlist(item.id);
-                      }}
-                      title="Wishlist"
-                    >
-                      <Heart
-                        className={`w-3.5 h-3.5 ${isWishlisted(item.id)
-                          ? 'fill-rose-500 text-rose-500'
-                          : 'text-stone-700'
-                          }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="pdp-rec-body">
-                    <Link
-                      href={`/product/${item.id}`}
-                      className="pdp-rec-item-title"
-                      title={item.title}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        sounds.playPop(480);
-                      }}
-                    >
-                      {item.title}
-                    </Link>
-
-                    <div className="pdp-rec-price-row">
-                      <span className="curr-price">₹{item.price.toLocaleString('en-IN')}</span>
-                      {itemDiscount > 0 && item.originalPrice > item.price && (
-                        <>
-                          <span className="orig-price">₹{item.originalPrice.toLocaleString('en-IN')}</span>
-                          <span className="save-tag">Save {itemDiscount}%</span>
-                        </>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="pdp-rec-btn-add"
-                      onClick={(e) => handleQuickAdd(item, e)}
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      <span>Add to Cart</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+            {relatedHampers.map((item) => (
+              <CompactProductCard key={item.id} product={item} />
+            ))}
           </div>
         </div>
 

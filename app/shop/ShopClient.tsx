@@ -13,6 +13,7 @@ import { ClockPhotoDialPreview } from '@/components/ClockPhotoDialPreview';
 import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import {
   ShoppingBag,
+  ShoppingCart,
   Star,
   Eye,
   Heart,
@@ -217,25 +218,17 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     />
   );
 
-  // Shared compact 2-button action row: Add to Cart + Shop Now
+  // Shared compact 2-button action row: Icon-only Cart + Buy Now
   const renderCardActions = (p: Product, addClass: string, isAdded: boolean) => (
     <div className="shop-card-btn-row">
       <button
         type="button"
-        className={`${addClass} shop-btn-compact ${isAdded ? 'added' : ''}`}
+        className={`${addClass} shop-btn-compact shop-btn-icon-only ${isAdded ? 'added' : ''}`}
         onClick={(e) => handleAddToCart(p, e)}
+        aria-label="Add to Cart"
+        title={isAdded ? 'Added to Cart' : 'Add to Cart'}
       >
-        {isAdded ? (
-          <>
-            <Check className="w-3.5 h-3.5" />
-            <span>Added!</span>
-          </>
-        ) : (
-          <>
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Add to Cart</span>
-          </>
-        )}
+        {isAdded ? <Check className="w-4 h-4" /> : <ShoppingCart className="w-4 h-4" />}
       </button>
       <button
         type="button"
@@ -246,9 +239,27 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
           router.push(`/product/${p.id}`);
         }}
       >
-        <span>Shop Now</span>
+        <span>Buy Now</span>
         <ArrowRight className="w-3 h-3" />
       </button>
+    </div>
+  );
+
+  const renderCardPricing = (p: Product, discountPercent: number, centered = false) => (
+    <div className={`card-pricing-row ${centered ? 'justify-center' : ''}`}>
+      {p.price > 0 ? (
+        <>
+          <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
+          {p.originalPrice > p.price && (
+            <>
+              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
+              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
+            </>
+          )}
+        </>
+      ) : (
+        <span className="price-curr" style={{ fontSize: '0.82rem', color: '#991b1b' }}>Custom Price</span>
+      )}
     </div>
   );
 
@@ -577,11 +588,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="folder-info-box">
                             <h3 className="folder-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent)}
                             {renderCardActions(p, 'btn-purple-pill-add', isAdded)}
                           </div>
                         </div>
@@ -618,11 +625,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="arch-info-box">
                             <h3 className="arch-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row justify-center">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent, true)}
                             {renderCardActions(p, 'btn-arch-add-cart', isAdded)}
                           </div>
                         </div>
@@ -663,11 +666,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="ribbon-info-box">
                             <h3 className="ribbon-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent)}
                             {renderCardActions(p, 'btn-ribbon-banner', isAdded)}
                           </div>
                         </div>
@@ -712,11 +711,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="ticket-info-box">
                             <h3 className="ticket-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent)}
                             {renderCardActions(p, 'btn-ticket-add', isAdded)}
                           </div>
                         </div>
@@ -752,11 +747,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="hex-info-box">
                             <h3 className="hex-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row justify-center">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent, true)}
                             {renderCardActions(p, 'btn-hex-add', isAdded)}
                           </div>
                         </div>
@@ -795,11 +786,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="orbit-info-box">
                             <h3 className="orbit-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row justify-center">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent, true)}
                             {renderCardActions(p, 'btn-orbit-add', isAdded)}
                           </div>
                         </div>
@@ -839,11 +826,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                             <div className="stacked-info-box">
                               <h3 className="stacked-title" title={p.title}>{p.title}</h3>
-                              <div className="card-pricing-row">
-                                <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                                <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                                {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                              </div>
+                              {renderCardPricing(p, discountPercent)}
                               {renderCardActions(p, 'btn-purple-pill-add', isAdded)}
                             </div>
                           </div>
@@ -880,11 +863,7 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
 
                           <div className="neu-info-box">
                             <h3 className="neu-title" title={p.title}>{p.title}</h3>
-                            <div className="card-pricing-row">
-                              <span className="price-curr">₹{p.price.toLocaleString('en-IN')}</span>
-                              <span className="price-orig">₹{p.originalPrice.toLocaleString('en-IN')}</span>
-                              {discountPercent > 0 && <span className="price-discount-pill">{discountPercent}% OFF</span>}
-                            </div>
+                            {renderCardPricing(p, discountPercent)}
                             {renderCardActions(p, 'btn-neu-add-cart', isAdded)}
                           </div>
                         </div>

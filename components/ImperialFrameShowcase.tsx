@@ -1170,7 +1170,7 @@ export const ImperialFrameShowcase: React.FC = () => {
   // GSAP SCROLLTRIGGER ORCHESTRATION (Desktop & Laptop ONLY; mobile scrolls down naturally + swipes horizontally)
   // ========================================================
   useEffect(() => {
-    if (isMobileViewport) {
+    if (isMobileViewport || (typeof window !== 'undefined' && window.innerWidth < 768)) {
       return;
     }
 
@@ -1825,25 +1825,28 @@ export const ImperialFrameShowcase: React.FC = () => {
     </div>
   );
 
-  const renderFullScreenWoodenGallerySection = () => (
+  const renderFullScreenWoodenGallerySection = (
+    sectionId = 'section-fullscreen-gallery',
+    compactMobileLayout = isMobileViewport
+  ) => (
     <section
-      id="section-fullscreen-gallery"
-      ref={dualGallerySectionRef}
+      id={sectionId}
+      ref={compactMobileLayout ? undefined : dualGallerySectionRef}
       style={{
         position: 'relative',
-        height: isMobileViewport ? 'auto' : '220vh',
+        height: compactMobileLayout ? 'auto' : '220vh',
         background: '#faf8f5',
         borderBottom: '1px solid rgba(180, 140, 54, 0.15)',
       }}
     >
       <div
         style={{
-          position: isMobileViewport ? 'relative' : 'sticky',
+          position: compactMobileLayout ? 'relative' : 'sticky',
           top: 0,
           width: '100%',
-          height: isMobileViewport ? 'min(570px, 84vh)' : '100vh',
-          minHeight: isMobileViewport ? 490 : undefined,
-          padding: isMobileViewport ? '14px 14px 14px' : undefined,
+          height: compactMobileLayout ? 'min(570px, 84vh)' : '100vh',
+          minHeight: compactMobileLayout ? 490 : undefined,
+          padding: compactMobileLayout ? '14px 14px 14px' : undefined,
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -1937,31 +1940,33 @@ export const ImperialFrameShowcase: React.FC = () => {
 
   return (
     <div className="imperial-dual-showcase-container" style={{ position: 'relative', width: '100%' }}>
-      {isMobileViewport ? (
-        <>
-          {/* MOBILE EDITORIAL HERO CAROUSEL (4 Lifestyle Slides + Categories + Popular Gifts) */}
-          <section
-            id="section-mobile-editorial-hero"
-            style={{
-              position: 'relative',
-              width: '100%',
-              background: 'linear-gradient(180deg, #faf3eb 0%, #faf8f5 100%)',
-              paddingBottom: 8,
-            }}
-          >
-            {renderHeroBannerCarousel(true)}
+      {/* MOBILE EDITORIAL HERO CAROUSEL — CSS-first visibility eliminates old hero flash on mobile refresh */}
+      <div className="hero-ssr-mobile-branch">
+        <section
+          id="section-mobile-editorial-hero"
+          style={{
+            position: 'relative',
+            width: '100%',
+            background: 'linear-gradient(180deg, #faf3eb 0%, #faf8f5 100%)',
+            paddingBottom: 8,
+          }}
+        >
+          {renderHeroBannerCarousel(true)}
 
-            <div className="mobile-only-hero-showcase" style={{ marginTop: 10, paddingBottom: 14 }}>
-              {renderMobileGiftShowcase()}
-            </div>
-          </section>
+          <div className="mobile-only-hero-showcase" style={{ marginTop: 10, paddingBottom: 14 }}>
+            {renderMobileGiftShowcase()}
+          </div>
+        </section>
 
-          <HomeCategoriesSection />
+        <HomeCategoriesSection />
 
-          {/* Mobile: Full-Screen Framed Photo-Frame Showcase Directly Below Categories (non-sticky, swipeable) */}
-          {renderFullScreenWoodenGallerySection()}
-        </>
-      ) : !isDualMode && !isMobileViewport ? (
+        {/* Mobile: Full-Screen Framed Photo-Frame Showcase Directly Below Categories (non-sticky, swipeable) */}
+        {renderFullScreenWoodenGallerySection('section-mobile-fullscreen-gallery', true)}
+      </div>
+
+      {/* DESKTOP IMPERIAL HANGING FRAME SHOWCASE — hidden immediately via CSS on < 768px */}
+      <div className="hero-ssr-desktop-branch">
+        {!isDualMode ? (
         <>
           {/* ========================================================
               MODE 1: UNIFIED SINGLE STAGE ("PEHLE WALA")
@@ -2340,9 +2345,10 @@ export const ImperialFrameShowcase: React.FC = () => {
           <HomeCategoriesSection />
 
           {/* SECTION 2: THE FULL-SCREEN WOODEN GALLERY PORTAL */}
-          {renderFullScreenWoodenGallerySection()}
+          {renderFullScreenWoodenGallerySection('section-fullscreen-gallery', false)}
         </>
-      )}
+        )}
+      </div>
 
       {/* ========================================================
           FULL-SCREEN INSPECT MODAL

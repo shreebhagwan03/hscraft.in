@@ -1,5 +1,8 @@
+
 node_modules
 .next
+.next-verify-tmp
+.next-verify-*
 out
 *.zip
 .DS_Store

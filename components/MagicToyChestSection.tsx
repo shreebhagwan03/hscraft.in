@@ -12,7 +12,7 @@ import { Quick3DModal, Quick3DProduct } from '@/components/Quick3DModal';
 import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import {
   Sparkles,
-  ShoppingBag,
+  ShoppingCart,
   Eye,
   Check,
   RotateCcw,
@@ -844,27 +844,34 @@ export const MagicToyChestSection: React.FC = () => {
 
                       {/* Price & Discount (No Ratings) */}
                       <div className="toy-price-row-lite">
-                        <span className="price-now">₹{toy.price.toLocaleString('en-IN')}</span>
-                        <span className="price-was">₹{toy.originalPrice.toLocaleString('en-IN')}</span>
-                        <span className="discount-pill">{toy.discount}% OFF</span>
+                        {toy.price > 0 ? (
+                          <>
+                            <span className="price-now">₹{toy.price.toLocaleString('en-IN')}</span>
+                            {toy.originalPrice > toy.price && (
+                              <>
+                                <span className="price-was">₹{toy.originalPrice.toLocaleString('en-IN')}</span>
+                                {toy.discount > 0 && <span className="discount-pill">{toy.discount}% OFF</span>}
+                              </>
+                            )}
+                          </>
+                        ) : (
+                          <span className="price-now" style={{ fontSize: '0.82rem', color: '#991b1b' }}>Custom Price</span>
+                        )}
                       </div>
 
-                      {/* Actions: Add to Cart & 360 Inspect */}
+                      {/* Actions: Cart icon-only & Buy Now */}
                       <div className="toy-card-actions">
                         <button
                           className={`btn-toy-add-lite ${isAdded ? 'added' : ''}`}
                           onClick={(e) => handleAddToCart(toy, e)}
+                          aria-label="Add to Cart"
+                          title="Add to Cart"
+                          style={{ flex: '0 0 36px', width: 36, padding: '6px 0', justifyContent: 'center' }}
                         >
                           {isAdded ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Added!</span>
-                            </>
+                            <Check className="w-4 h-4" />
                           ) : (
-                            <>
-                              <ShoppingBag className="w-3.5 h-3.5" />
-                              <span>Add to Cart</span>
-                            </>
+                            <ShoppingCart className="w-4 h-4" />
                           )}
                         </button>
 
@@ -875,9 +882,9 @@ export const MagicToyChestSection: React.FC = () => {
                             e.stopPropagation();
                             sounds.playPop(540);
                           }}
-                          title="Shop Now"
+                          title="Buy Now"
                         >
-                          <span>Shop Now</span>
+                          <span>Buy Now</span>
                           <ArrowRight className="w-3 h-3" />
                         </Link>
                       </div>

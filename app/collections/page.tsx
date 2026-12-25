@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
+import { CompactProductCard } from '@/components/CompactProductCard';
 import { sounds } from '@/lib/audio';
 import {
   ShoppingBag,
@@ -189,44 +190,7 @@ export default function CollectionsPage() {
             ) : (
               <div className="pdp-rec-grid">
                 {matchingProducts.slice(0, 12).map((item) => (
-                  <div key={item.id} className="pdp-rec-card">
-                    <Link href={`/product/${item.id}`} className="pdp-rec-card-media" style={{ display: 'flex' }}>
-                      <img src={item.image} alt={item.title} />
-                      {item.badge && <span className="pdp-rec-badge">{item.badge}</span>}
-                    </Link>
-                    <div className="pdp-rec-body">
-                      <Link href={`/product/${item.id}`} className="pdp-rec-item-title" title={item.title}>
-                        {item.title}
-                      </Link>
-                      <div style={{ fontSize: 11.5, color: '#78716c', fontWeight: 600 }}>
-                        {item.categoryName}
-                      </div>
-                      <div className="pdp-rec-price-row">
-                        <span className="curr-price">₹{item.price.toLocaleString('en-IN')}</span>
-                        {item.originalPrice > item.price && (
-                          <span className="orig-price">₹{item.originalPrice.toLocaleString('en-IN')}</span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="pdp-rec-btn-add"
-                        onClick={() => {
-                          sounds.playPop(520);
-                          addToCart({
-                            id: item.id,
-                            title: item.title,
-                            category: item.categoryName,
-                            variant: 'Standard Atelier Edition',
-                            price: item.price,
-                            image: item.image,
-                          });
-                        }}
-                      >
-                        <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>Add to Bag</span>
-                      </button>
-                    </div>
-                  </div>
+                  <CompactProductCard key={item.id} product={item} />
                 ))}
               </div>
             )}
