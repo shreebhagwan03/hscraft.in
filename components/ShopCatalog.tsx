@@ -31,8 +31,8 @@ interface ProductItem {
 
 export const ShopCatalog: React.FC<{ onCustomizeFrame: () => void }> = ({ onCustomizeFrame }) => {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWishlisted, customPhoto, customPhotos, photoZoom, photoPan } = useCart();
-  const { products } = useCatalog();
+  const { addToCart, toggleWishlist, isWishlisted, customPhoto, customPhotos, photoZoom, photoPan, resolveProductSlotPhotos, productSlotOverrides } = useCart();
+  const { products, getTemplateForProduct } = useCatalog();
 
   return (
     <section className="atelier-section-luxury">
@@ -124,13 +124,30 @@ export const ShopCatalog: React.FC<{ onCustomizeFrame: () => void }> = ({ onCust
                   className="btn-add-cart-mini"
                   onClick={(e) => {
                     e.stopPropagation();
+                    const tpl = getTemplateForProduct(p);
+                    const slotCount = Math.max(1, tpl?.slots?.length || 1);
+                    const resolvedPhotos = resolveProductSlotPhotos(p.id, slotCount).filter(Boolean);
+                    const overrides = productSlotOverrides[p.id] || {};
                     addToCart({
                       id: p.id,
+                      productId: p.id,
+                      productMockupImage: p.image,
                       title: p.title,
                       category: p.category,
                       variant: 'Standard Atelier Edition',
                       price: p.price,
-                      image: p.image,
+                      image: resolvedPhotos[0] || p.image,
+                      originalPhotos: resolvedPhotos.length > 0 ? resolvedPhotos : undefined,
+                      slotTransforms:
+                        resolvedPhotos.length > 0
+                          ? resolvedPhotos.map((_, idx) =>
+                              overrides[idx]
+                                ? { zoom: overrides[idx].zoom || 1, pan: overrides[idx].pan || { x: 0, y: 0 } }
+                                : { zoom: photoZoom, pan: photoPan }
+                            )
+                          : undefined,
+                      templateId: tpl?.id,
+                      templateVersion: tpl?.version,
                     });
                   }}
                 >

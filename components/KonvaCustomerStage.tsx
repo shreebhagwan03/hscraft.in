@@ -28,6 +28,8 @@ interface KonvaCustomerStageProps {
   onUpdateSlotState: (slotId: string, patch: Partial<CustomerSlotState>) => void;
   onUpdateTextState: (layerId: string, patch: Partial<CustomerTextState>) => void;
   maxWidth?: number;
+  stageRef?: React.MutableRefObject<any>;
+  hideEditingGuides?: boolean;
 }
 
 export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
@@ -40,18 +42,44 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
   onUpdateSlotState,
   onUpdateTextState,
   maxWidth = 440,
+  stageRef,
+  hideEditingGuides = false,
 }) => {
+  const [viewportWidth, setViewportWidth] = useState<number>(
+    typeof window !== 'undefined' ? window.innerWidth : 1024
+  );
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const responsiveMax = Math.max(260, Math.min(maxWidth, viewportWidth - 52));
   const aspect = (template.canvasWidth || 1000) / Math.max(1, template.canvasHeight || 1000);
-  const w = aspect >= 1 ? maxWidth : Math.round(maxWidth * aspect);
-  const h = aspect >= 1 ? Math.round(maxWidth / aspect) : maxWidth;
+  const w = aspect >= 1 ? responsiveMax : Math.round(responsiveMax * aspect);
+  const h = aspect >= 1 ? Math.round(responsiveMax / aspect) : responsiveMax;
 
   const [bgImg, setBgImg] = useState<HTMLImageElement | null>(null);
+  const [decImg, setDecImg] = useState<HTMLImageElement | null>(null);
   const [loadedPhotos, setLoadedPhotos] = useState<Record<string, HTMLImageElement>>({});
 
   const bgUrl =
     side === 'back'
       ? template.mockupBackAssetUrl || template.backgroundBackAssetUrl || template.mockupAssetUrl
       : template.mockupAssetUrl || template.backgroundAssetUrl;
+
+  useEffect(() => {
+    if (!template.decorationAssetUrl || side !== 'front') {
+      setDecImg(null);
+      return;
+    }
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => setDecImg(img);
+    img.onerror = () => setDecImg(null);
+    img.src = template.decorationAssetUrl;
+  }, [template.decorationAssetUrl, side]);
 
   useEffect(() => {
     if (!bgUrl || template.backdropMode === 'transparent') {
@@ -89,13 +117,12 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
   const buildClipFunc = (slot: NormalizedSlot, sw: number, sh: number) => {
     const pathStr = getShapeSvgPath(slot.shape, slot.svgMaskPath);
     return (ctx: any) => {
-      if (typeof Path2D !== 'undefined') {
-        const p2d = new Path2D(pathStr);
-        ctx.save();
-        ctx.scale(sw / 100, sh / 100);
-        // Path2D clip on native CanvasRenderingContext2D
-        ctx.clip(p2d);
-        ctx.restore();
+      if (typeof Path2D !== 'undefined' && typeof DOMMatrix !== 'undefined') {
+        const raw = new Path2D(pathStr);
+        const scaled = new Path2D();
+        scaled.addPath(raw, new DOMMatrix().scale(sw / 100, sh / 100));
+        // Scale Path2D geometry into pixel space so we never leave CTM scaled or pop clip via restore()
+        ctx.clip(scaled);
       } else {
         ctx.beginPath();
         ctx.rect(0, 0, sw, sh);
@@ -118,6 +145,7 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
       }}
     >
       <Stage
+        ref={stageRef}
         width={w}
         height={h}
         onMouseDown={(e) => {
@@ -146,40 +174,56 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
           )}
 
           {sideSlots.map((slot) => {
-            const sx = slot.x * w;
-            const sy = slot.y * h;
             const sw = Math.max(24, slot.width * w);
             const sh = Math.max(24, slot.height * h);
+            const cx = (slot.x + slot.width / 2) * w;
+            const cy = (slot.y + slot.height / 2) * h;
             const state = slotStates.find((st) => st.slotId === slot.id);
             const photoImg = state?.photoUrl ? loadedPhotos[state.photoUrl] : null;
             const svgPath = getShapeSvgPath(slot.shape, slot.svgMaskPath);
             const isSelected = selectedSlotId === slot.id;
+            const fitMode = state?.fitMode || (slot.fitMode === 'contain' ? 'contain' : 'cover');
 
-            // Compute cover fit inside sw x sh
+            // Compute cover or contain fit inside sw x sh (exact parity with export-artwork)
             let drawW = sw;
             let drawH = sh;
             if (photoImg && photoImg.naturalWidth && photoImg.naturalHeight) {
               const imgRatio = photoImg.naturalWidth / photoImg.naturalHeight;
               const boxRatio = sw / sh;
-              if (imgRatio > boxRatio) {
-                drawH = sh;
-                drawW = sh * imgRatio;
-              } else {
+              if (
+                (fitMode === 'contain' && imgRatio > boxRatio) ||
+                (fitMode !== 'contain' && imgRatio < boxRatio)
+              ) {
                 drawW = sw;
                 drawH = sw / Math.max(0.01, imgRatio);
+              } else {
+                drawH = sh;
+                drawW = sh * imgRatio;
               }
             }
-            const zoom = Math.max(0.6, Math.min(3.5, state?.scale || 1));
-            const offX = (state?.offsetX || 0) * sw * 0.45;
-            const offY = (state?.offsetY || 0) * sh * 0.45;
+            const isContain = fitMode === 'contain';
+            const minZoom = isContain ? 0.65 : 1;
+            const zoom = Math.max(minZoom, Math.min(3.5, state?.scale || 1));
+            const maxPanPxX = isContain
+              ? Math.max(sw * 0.25, (drawW * zoom - sw) / 2)
+              : Math.max(0, (drawW * zoom - sw) / 2);
+            const maxPanPxY = isContain
+              ? Math.max(sh * 0.25, (drawH * zoom - sh) / 2)
+              : Math.max(0, (drawH * zoom - sh) / 2);
+            const rawOffX = (state?.offsetX || 0) * sw * 0.45;
+            const rawOffY = (state?.offsetY || 0) * sh * 0.45;
+            const offX = Math.max(-maxPanPxX, Math.min(maxPanPxX, rawOffX));
+            const offY = Math.max(-maxPanPxY, Math.min(maxPanPxY, rawOffY));
 
             return (
               <Group
                 key={slot.id}
-                x={sx}
-                y={sy}
+                x={cx}
+                y={cy}
                 width={sw}
                 height={sh}
+                offsetX={sw / 2}
+                offsetY={sh / 2}
                 rotation={slot.rotation || 0}
                 onClick={() => onSelectSlot(slot.id)}
                 onTap={() => onSelectSlot(slot.id)}
@@ -199,9 +243,17 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
                       scaleY={zoom}
                       rotation={state?.rotation || 0}
                       draggable
+                      onDragMove={(e) => {
+                        const clampedX = Math.max(sw / 2 - maxPanPxX, Math.min(sw / 2 + maxPanPxX, e.target.x()));
+                        const clampedY = Math.max(sh / 2 - maxPanPxY, Math.min(sh / 2 + maxPanPxY, e.target.y()));
+                        e.target.x(clampedX);
+                        e.target.y(clampedY);
+                      }}
                       onDragEnd={(e) => {
-                        const nx = Math.max(-0.85, Math.min(0.85, (e.target.x() - sw / 2) / (sw * 0.45)));
-                        const ny = Math.max(-0.85, Math.min(0.85, (e.target.y() - sh / 2) / (sh * 0.45)));
+                        const clampedX = Math.max(sw / 2 - maxPanPxX, Math.min(sw / 2 + maxPanPxX, e.target.x()));
+                        const clampedY = Math.max(sh / 2 - maxPanPxY, Math.min(sh / 2 + maxPanPxY, e.target.y()));
+                        const nx = Math.max(-0.85, Math.min(0.85, (clampedX - sw / 2) / (sw * 0.45)));
+                        const ny = Math.max(-0.85, Math.min(0.85, (clampedY - sh / 2) / (sh * 0.45)));
                         onUpdateSlotState(slot.id, {
                           offsetX: Number(nx.toFixed(3)),
                           offsetY: Number(ny.toFixed(3)),
@@ -219,23 +271,25 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
                 </Group>
 
                 {/* Crisp shape border & selection ring */}
-                <KonvaPath
-                  data={svgPath}
-                  scaleX={sw / 100}
-                  scaleY={sh / 100}
-                  fill="transparent"
-                  stroke={isSelected ? '#b45309' : photoImg ? 'rgba(255,255,255,0.85)' : '#d97706'}
-                  strokeWidth={isSelected ? 2.5 : 1.5}
-                  dash={photoImg ? undefined : [5, 4]}
-                  listening={false}
-                />
+                {!hideEditingGuides && (
+                  <KonvaPath
+                    data={svgPath}
+                    scaleX={sw / 100}
+                    scaleY={sh / 100}
+                    fill="transparent"
+                    stroke={isSelected ? '#b45309' : photoImg ? 'rgba(255,255,255,0.85)' : '#d97706'}
+                    strokeWidth={isSelected ? 2.5 : 1.5}
+                    dash={photoImg ? undefined : [5, 4]}
+                    listening={false}
+                  />
+                )}
 
-                {!photoImg && (
+                {!photoImg && !hideEditingGuides && (
                   <KonvaText
                     x={4}
                     y={sh / 2 - 8}
                     width={sw - 8}
-                    text={slot.label}
+                    text={`${slot.label}${slot.required ? ' *' : ''}`}
                     fontSize={11}
                     fontStyle="bold"
                     fill="#92400e"
@@ -246,6 +300,11 @@ export const KonvaCustomerStage: React.FC<KonvaCustomerStageProps> = ({
               </Group>
             );
           })}
+
+          {/* Protected top decoration overlay (clock hands/numerals, fixed borders) */}
+          {decImg && side === 'front' && (
+            <KonvaImage name="decoration-overlay" image={decImg} x={0} y={0} width={w} height={h} listening={false} />
+          )}
 
           {sideTexts.map((layer) => {
             const st = textStates.find((x) => x.layerId === layer.id);

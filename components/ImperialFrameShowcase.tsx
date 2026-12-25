@@ -366,6 +366,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
 }) => {
   const router = useRouter();
   const [isCompactStage, setIsCompactStage] = useState(false);
+  const runwayTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const checkViewport = () => setIsCompactStage(window.innerWidth <= 768);
@@ -527,6 +528,31 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
 
       {/* 3D Runway: Frames Gliding in from the Sides */}
       <div
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          if (t) runwayTouchStartRef.current = { x: t.clientX, y: t.clientY };
+        }}
+        onTouchEnd={(e) => {
+          const start = runwayTouchStartRef.current;
+          const t = e.changedTouches[0];
+          runwayTouchStartRef.current = null;
+          if (!start || !t || frames.length <= 1) return;
+          const dx = t.clientX - start.x;
+          const dy = t.clientY - start.y;
+          // Slide ONLY on intentional horizontal swipe; vertical swipes scroll the page naturally
+          if (Math.abs(dx) <= Math.abs(dy) || Math.abs(dx) < 32) return;
+          if (dx < 0) {
+            sounds.playPop(520);
+            const nextIdx = safeIdx < frames.length - 1 ? safeIdx + 1 : 0;
+            activeFrameIndexRef.current = nextIdx;
+            setActiveFrameIndex(nextIdx);
+          } else {
+            sounds.playPop(460);
+            const prevIdx = safeIdx > 0 ? safeIdx - 1 : frames.length - 1;
+            activeFrameIndexRef.current = prevIdx;
+            setActiveFrameIndex(prevIdx);
+          }
+        }}
         style={{
           position: 'relative',
           width: '100%',
@@ -537,6 +563,7 @@ const FullScreenGalleryStageContent: React.FC<GalleryStageProps> = ({
           justifyContent: 'center',
           perspective: 1400,
           margin: '10px 0',
+          touchAction: 'pan-y',
         }}
       >
         <div
@@ -971,6 +998,7 @@ export const ImperialFrameShowcase: React.FC = () => {
     photoZoom,
     photoPan,
     uploadGlobalPhotoFiles,
+    resolveProductSlotPhotos,
   } = useCart();
   const { products: firestoreProducts, categories: liveCategories } = useCatalog();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1053,13 +1081,17 @@ export const ImperialFrameShowcase: React.FC = () => {
   const handleAddActiveToCart = (product: FrameProduct) => {
     sounds.playBoing();
     fireConfetti();
+    const resolvedPhotos = resolveProductSlotPhotos(product.id, 1).filter(Boolean);
     addToCart({
       id: product.id,
+      productId: product.id,
+      productMockupImage: product.photoUrl,
       title: product.title,
       category: 'Bespoke Frames',
       variant: `${product.finish} • ${selectedSize}`,
       price: product.price,
-      image: customUserPhoto || product.photoUrl,
+      image: resolvedPhotos[0] || customUserPhoto || product.photoUrl,
+      originalPhotos: resolvedPhotos.length > 0 ? resolvedPhotos : customUserPhoto ? [customUserPhoto] : undefined,
     });
     setIsAddedToCart(true);
     setTimeout(() => setIsAddedToCart(false), 2400);
@@ -1073,9 +1105,13 @@ export const ImperialFrameShowcase: React.FC = () => {
   }, [liveFrames.length]);
 
   // ========================================================
-  // GSAP SCROLLTRIGGER ORCHESTRATION
+  // GSAP SCROLLTRIGGER ORCHESTRATION (Desktop & Laptop ONLY; mobile scrolls down naturally + swipes horizontally)
   // ========================================================
   useEffect(() => {
+    if (isMobileViewport) {
+      return;
+    }
+
     const ctx = gsap.context(() => {
       if (!isDualMode) {
         // ========================================================
@@ -1247,7 +1283,7 @@ export const ImperialFrameShowcase: React.FC = () => {
     return () => {
       ctx.revert();
     };
-  }, [isDualMode]);
+  }, [isDualMode, isMobileViewport]);
 
   const heroFrameWidth = isMobileViewport ? 'min(365px, 94vw)' : 'min(1100px, 92vw)';
   const heroFrameHeight = isMobileViewport
@@ -1457,7 +1493,7 @@ export const ImperialFrameShowcase: React.FC = () => {
 
   return (
     <div className="imperial-dual-showcase-container" style={{ position: 'relative', width: '100%' }}>
-      {!isDualMode ? (
+      {!isDualMode && !isMobileViewport ? (
         <>
           {/* ========================================================
               MODE 1: UNIFIED SINGLE STAGE ("PEHLE WALA")
@@ -1850,17 +1886,18 @@ export const ImperialFrameShowcase: React.FC = () => {
             ref={dualGallerySectionRef}
             style={{
               position: 'relative',
-              height: '220vh',
+              height: isMobileViewport ? 'auto' : '220vh',
               background: '#faf8f5',
               borderBottom: '1px solid rgba(180, 140, 54, 0.15)',
             }}
           >
             <div
               style={{
-                position: 'sticky',
+                position: isMobileViewport ? 'relative' : 'sticky',
                 top: 0,
                 width: '100%',
-                height: '100vh',
+                height: isMobileViewport ? 'min(545px, 82vh)' : '100vh',
+                minHeight: isMobileViewport ? 470 : undefined,
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',

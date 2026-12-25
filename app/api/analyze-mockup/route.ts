@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     const category = String(body?.category || 'other').trim();
     const title = String(body?.title || 'Product').trim();
     const productId = String(body?.productId || `prod-${Date.now()}`).trim();
+    const autoGenerateAssets = Boolean(body?.autoGenerateAssets);
 
     if (!isSafeImageInput(imageUrl)) {
       const inferred = inferCapabilitiesAndTemplate({
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
         confidence: 'low',
         needsManualReview: true,
         suggestedSlots: inferred.slots,
-        template: inferred,
+        template: { ...inferred, status: 'draft', isAutoSuggested: true, needsManualReview: true },
         note: 'No readable mockup image URL supplied; using metadata-inferred template.',
       });
     }
@@ -82,6 +83,7 @@ export async function POST(req: NextRequest) {
       title,
       category,
       imageUrl,
+      autoGenerateAssets,
     });
 
     return NextResponse.json({
@@ -93,7 +95,14 @@ export async function POST(req: NextRequest) {
       confidence: result.confidence,
       needsManualReview: result.needsManualReview,
       suggestedSlots: result.slots,
-      template: result.template,
+      generatedMockupAssetUrl: result.template.mockupAssetUrl || '',
+      generatedDecorationAssetUrl: result.template.decorationAssetUrl || '',
+      template: {
+        ...result.template,
+        status: 'draft',
+        isAutoSuggested: true,
+        needsManualReview: result.needsManualReview,
+      },
     });
   } catch (err) {
     return NextResponse.json(

@@ -17,6 +17,7 @@ import {
   getShapeSvgPath,
 } from '@/lib/personalization-schema';
 import { useCatalog } from '@/context/CatalogContext';
+import { useCartSafe } from '@/context/CartContext';
 import { ClockPhotoDialPreview } from './ClockPhotoDialPreview';
 
 export const PRODUCT_HEART_SVG_PATH =
@@ -53,6 +54,172 @@ export function getOverlaySurfaceOverlayStyle(
   };
 }
 
+export interface FittedSlotImgProps {
+  src: string;
+  alt: string;
+  zoom: number;
+  pan: { x: number; y: number };
+  slotRatio: number;
+  fitMode?: 'cover' | 'contain';
+  loading?: 'lazy' | 'eager';
+  isPanning?: boolean;
+}
+
+/**
+ * Sizes customer photo using natural aspect ratio against slot box
+ * and clamps pan strictly inside cover bleed so dragging/zooming never creates flat gap strips.
+ */
+export const FittedSlotImg: React.FC<FittedSlotImgProps> = ({
+  src,
+  alt,
+  zoom,
+  pan,
+  slotRatio,
+  fitMode = 'cover',
+  loading = 'lazy',
+  isPanning = false,
+}) => {
+  const [natRatio, setNatRatio] = React.useState<number | null>(null);
+  const imgRef = React.useRef<HTMLImageElement | null>(null);
+
+  React.useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
+      setNatRatio(el.naturalWidth / el.naturalHeight);
+    } else {
+      setNatRatio(null);
+    }
+  }, [src]);
+
+  const safeBoxRatio = Math.max(0.15, Math.min(6, slotRatio || 1));
+  const effNatRatio = natRatio && natRatio > 0 ? natRatio : safeBoxRatio;
+  const isContain = fitMode === 'contain';
+  const clampedScale = isContain ? Math.max(0.65, Math.min(3, zoom || 1)) : Math.max(1, Math.min(3, zoom || 1));
+
+  let baseWPct = 100;
+  let baseHPct = 100;
+  if (isContain) {
+    if (effNatRatio >= safeBoxRatio) {
+      baseWPct = 100;
+      baseHPct = (safeBoxRatio / effNatRatio) * 100;
+    } else {
+      baseHPct = 100;
+      baseWPct = (effNatRatio / safeBoxRatio) * 100;
+    }
+  } else if (effNatRatio >= safeBoxRatio) {
+    baseHPct = 100;
+    baseWPct = (effNatRatio / safeBoxRatio) * 100;
+  } else {
+    baseWPct = 100;
+    baseHPct = (safeBoxRatio / effNatRatio) * 100;
+  }
+
+  const maxShiftImgPctX = isContain ? 25 : Math.max(0, 50 * (clampedScale - 100 / Math.max(100, baseWPct)));
+  const maxShiftImgPctY = isContain ? 25 : Math.max(0, 50 * (clampedScale - 100 / Math.max(100, baseHPct)));
+
+  const rawShiftX = ((pan?.x || 0) / 45) * (isContain ? 25 : maxShiftImgPctX);
+  const rawShiftY = ((pan?.y || 0) / 45) * (isContain ? 25 : maxShiftImgPctY);
+  const shiftX = Math.max(-maxShiftImgPctX, Math.min(maxShiftImgPctX, rawShiftX));
+  const shiftY = Math.max(-maxShiftImgPctY, Math.min(maxShiftImgPctY, rawShiftY));
+
+  return (
+    <img
+      ref={imgRef}
+      src={src}
+      alt={alt}
+      className="hsc-slot-photo-img"
+      loading={loading}
+      draggable={false}
+      onLoad={(e) => {
+        const el = e.currentTarget;
+        if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+          setNatRatio(el.naturalWidth / el.naturalHeight);
+        }
+      }}
+      style={{
+        position: 'absolute',
+        left: '50%',
+        top: '50%',
+        width: `${baseWPct.toFixed(3)}%`,
+        height: `${baseHPct.toFixed(3)}%`,
+        maxWidth: 'none',
+        maxHeight: 'none',
+        display: 'block',
+        transformOrigin: 'center center',
+        transform: `translate(calc(-50% + ${shiftX.toFixed(3)}%), calc(-50% + ${shiftY.toFixed(3)}%)) scale(${clampedScale})`,
+        transition: isPanning ? 'none' : 'transform 0.14s ease-out',
+        userSelect: 'none',
+      }}
+    />
+  );
+};
+
+/**
+ * Solves an 8x8 linear system to map an element-local rectangle (0,0)-(srcW,srcH)
+ * onto an arbitrary 4-corner quad [tlX, tlY, trX, trY, brX, brY, blX, blY] in stage pixels.
+ */
+function solvePerspectiveMatrix3d(
+  srcW: number,
+  srcH: number,
+  dst: [number, number, number, number, number, number, number, number]
+): string | undefined {
+  if (srcW < 4 || srcH < 4) return undefined;
+  const src: Array<[number, number]> = [
+    [0, 0],
+    [srcW, 0],
+    [srcW, srcH],
+    [0, srcH],
+  ];
+  const d: Array<[number, number]> = [
+    [dst[0], dst[1]],
+    [dst[2], dst[3]],
+    [dst[4], dst[5]],
+    [dst[6], dst[7]],
+  ];
+
+  const A: number[][] = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i];
+    const [X, Y] = d[i];
+    A.push([x, y, 1, 0, 0, 0, -x * X, -y * X, X]);
+    A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y, Y]);
+  }
+
+  for (let col = 0; col < 8; col++) {
+    let pivotRow = col;
+    let maxAbs = Math.abs(A[col][col]);
+    for (let r = col + 1; r < 8; r++) {
+      const v = Math.abs(A[r][col]);
+      if (v > maxAbs) {
+        maxAbs = v;
+        pivotRow = r;
+      }
+    }
+    if (maxAbs < 1e-9) return undefined;
+    if (pivotRow !== col) {
+      const tmp = A[col];
+      A[col] = A[pivotRow];
+      A[pivotRow] = tmp;
+    }
+    const diag = A[col][col];
+    for (let j = col; j <= 8; j++) A[col][j] /= diag;
+    for (let r = 0; r < 8; r++) {
+      if (r === col) continue;
+      const f = A[r][col];
+      if (Math.abs(f) < 1e-12) continue;
+      for (let j = col; j <= 8; j++) {
+        A[r][j] -= f * A[col][j];
+      }
+    }
+  }
+
+  const h = A.map((row) => row[8]);
+  if (h.some((v) => !Number.isFinite(v))) return undefined;
+  return `matrix3d(${h[0].toFixed(6)}, ${h[3].toFixed(6)}, 0, ${h[6].toFixed(8)}, ${h[1].toFixed(6)}, ${h[4].toFixed(6)}, 0, ${h[7].toFixed(8)}, 0, 0, 1, 0, ${h[2].toFixed(3)}, ${h[5].toFixed(3)}, 0, 1)`;
+}
+
+export type FrameBorderPreset = 'none' | 'dual' | 'black' | 'white' | 'gold' | 'wood' | 'silver';
+
 export interface MockupSlotStageProps {
   product: {
     id: string;
@@ -61,6 +228,9 @@ export interface MockupSlotStageProps {
     image: string;
   };
   mockupImage?: string;
+  decorationAssetUrl?: string;
+  renderClockOverlay?: boolean;
+  frameBorderStyle?: FrameBorderPreset;
   canvasWidth?: number;
   canvasHeight?: number;
   slots: NormalizedSlot[];
@@ -78,6 +248,10 @@ export interface MockupSlotStageProps {
   onPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerMove?: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerUp?: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onWheel?: (e: React.WheelEvent<HTMLDivElement>) => void;
+  onTouchStart?: (e: React.TouchEvent<HTMLDivElement>) => void;
+  onTouchMove?: (e: React.TouchEvent<HTMLDivElement>) => void;
+  onTouchEnd?: (e: React.TouchEvent<HTMLDivElement>) => void;
   onSlotClick?: (idx: number, e: React.MouseEvent<HTMLDivElement>) => void;
   onSlotPointerDown?: (idx: number, e: React.PointerEvent<HTMLDivElement>) => void;
   onSlotPointerMove?: (idx: number, e: React.PointerEvent<HTMLDivElement>) => void;
@@ -92,6 +266,9 @@ export interface MockupSlotStageProps {
 export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
   product,
   mockupImage,
+  decorationAssetUrl,
+  renderClockOverlay = false,
+  frameBorderStyle = 'none',
   canvasWidth = 1000,
   canvasHeight = 1000,
   slots,
@@ -108,20 +285,65 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
   onPointerDown,
   onPointerMove,
   onPointerUp,
+  onWheel,
+  onTouchStart,
+  onTouchMove,
+  onTouchEnd,
   onSlotClick,
   onSlotPointerDown,
   onSlotPointerMove,
   onSlotPointerUp,
   onSlotChangeClick,
 }) => {
+  const reactUid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const safeId = (product.id || 'item').replace(/[^a-zA-Z0-9_-]/g, '');
   const baseImage = mockupImage || product.image;
-  const canvasAspect = Math.max(0.1, canvasWidth) / Math.max(0.1, canvasHeight);
+  const fallbackAspect = Math.max(0.1, canvasWidth) / Math.max(0.1, canvasHeight);
+  const [natAspect, setNatAspect] = React.useState<number | null>(null);
+  const baseImgRef = React.useRef<HTMLImageElement | null>(null);
+
+  React.useEffect(() => {
+    const el = baseImgRef.current;
+    if (el && el.complete && el.naturalWidth > 0 && el.naturalHeight > 0) {
+      setNatAspect(el.naturalWidth / el.naturalHeight);
+    } else {
+      setNatAspect(null);
+    }
+  }, [baseImage]);
+
+  const canvasAspect = natAspect && natAspect > 0 ? natAspect : fallbackAspect;
   const frontSlots = slots.filter((s) => s.side !== 'back');
   const activeSlots = frontSlots.length > 0 ? frontSlots : slots;
+  const hasQuad = activeSlots.some((s) => Array.isArray(s.perspectiveQuad) && s.perspectiveQuad.length === 8);
+  const stageRef = React.useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = React.useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  React.useEffect(() => {
+    if (!hasQuad) return;
+    const el = stageRef.current;
+    if (!el) return;
+    const update = () => {
+      // Always use unscaled layout box (clientWidth/clientHeight), never getBoundingClientRect(),
+      // so 3D corridor scale(0.52) / hover scale(1.06) never corrupts solvePerspectiveMatrix3d!
+      const cw = el.clientWidth || el.offsetWidth;
+      const ch = el.clientHeight || el.offsetHeight;
+      if (cw > 4 && ch > 4) {
+        setStageSize((prev) =>
+          Math.abs(prev.w - cw) > 0.5 || Math.abs(prev.h - ch) > 0.5
+            ? { w: cw, h: ch }
+            : prev
+        );
+      }
+    };
+    update();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [hasQuad, canvasAspect]);
 
   return (
     <div
+      className={`hsc-composite-wrap ${imgClassName || ''}`.trim()}
       style={{
         position: 'relative',
         width: '100%',
@@ -134,22 +356,34 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
       }}
     >
       <div
+        ref={stageRef}
+        onWheel={onWheel}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
         style={{
           position: 'relative',
           width: `min(100cqw, calc(100cqh * ${canvasAspect}))`,
-          aspectRatio: `${canvasWidth} / ${canvasHeight}`,
+          aspectRatio: String(canvasAspect),
           height: 'auto',
           maxHeight: '100%',
           flexShrink: 0,
         }}
       >
         <img
+          ref={baseImgRef}
           src={baseImage}
           alt={product.title}
-          className={imgClassName}
+          className="hsc-stage-base-img"
           loading={loading}
           draggable={false}
           referrerPolicy="no-referrer"
+          onLoad={(e) => {
+            const el = e.currentTarget;
+            if (el.naturalWidth > 0 && el.naturalHeight > 0) {
+              setNatAspect(el.naturalWidth / el.naturalHeight);
+            }
+          }}
           style={{
             ...imgStyle,
             width: '100%',
@@ -159,13 +393,61 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
           }}
         />
 
-        {photos.length > 0 &&
+        {(photos.length > 0 || (!compact && Boolean(onSlotClick) && activeSlots.length > 1)) &&
           activeSlots.map((slot, idx) => {
-            const src = photos[idx % photos.length] || photos[0];
-            if (!src) return null;
+            const applyPerSlotBorder =
+              activeSlots.length === 1 && Boolean(frameBorderStyle && frameBorderStyle !== 'none');
+            const src =
+              photos.length >= activeSlots.length
+                ? photos[idx]
+                : photos.length > 0
+                ? photos[idx % photos.length]
+                : '';
+            const isSel = selectedSlotIdx === idx;
+            if (!src && (compact || !onSlotClick)) return null;
+            if (!src && !compact && onSlotClick) {
+              const rot = slot.rotation || 0;
+              return (
+                <div
+                  key={`empty-${slot.id || `${safeId}-s-${idx}`}`}
+                  onClick={(e) => onSlotClick(idx, e)}
+                  title={`Click to add photo #${idx + 1}`}
+                  style={{
+                    position: 'absolute',
+                    top: `${slot.y * 100}%`,
+                    left: `${slot.x * 100}%`,
+                    width: `${slot.width * 100}%`,
+                    height: `${slot.height * 100}%`,
+                    transform: rot ? `rotate(${rot}deg)` : undefined,
+                    transformOrigin: 'center center',
+                    zIndex: slot.zIndex || idx + 2,
+                    cursor: 'pointer',
+                    border: isSel ? '2px dashed #b45309' : '1.5px dashed rgba(180,140,54,0.5)',
+                    background: isSel ? 'rgba(254, 243, 199, 0.25)' : 'rgba(255,255,255,0.06)',
+                    borderRadius: slot.shape === 'circle' || slot.shape === 'ellipse' ? '50%' : 6,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <span
+                    style={{
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: 'rgba(255,255,255,0.9)',
+                      color: '#92400e',
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      boxShadow: '0 2px 6px rgba(0,0,0,0.16)',
+                    }}
+                  >
+                    + #{idx + 1}
+                  </span>
+                </div>
+              );
+            }
 
             const tf = slotTransforms?.[idx] || { zoom, pan };
-            const isSel = selectedSlotIdx === idx;
             const isPanning = panningSlotIdx === idx;
             const isMultiInteractive = Boolean(onSlotPointerDown);
             const hasSingleDrag = !isMultiInteractive && Boolean(onPointerDown);
@@ -177,8 +459,42 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
             const svgPath = useSvgClip
               ? getShapeSvgPath(slot.shape, slot.svgMaskPath)
               : '';
-            const clipId = `hsc-slot-${safeId}-${idx}-${compact ? 'c' : 'f'}`;
+            const clipId = `hsc-slot-${reactUid}-${safeId}-${idx}-${compact ? 'c' : 'f'}`;
             const rot = slot.rotation || 0;
+            const quad =
+              Array.isArray(slot.perspectiveQuad) && slot.perspectiveQuad.length === 8
+                ? slot.perspectiveQuad
+                : null;
+            const refW = quad
+              ? Math.max(
+                  0.05,
+                  (Math.hypot((quad[2] - quad[0]) * canvasAspect, quad[3] - quad[1]) +
+                    Math.hypot((quad[4] - quad[6]) * canvasAspect, quad[5] - quad[7])) /
+                    (2 * canvasAspect)
+                )
+              : slot.width || 0.3;
+            const refH = quad
+              ? Math.max(
+                  0.05,
+                  (Math.hypot((quad[6] - quad[0]) * canvasAspect, quad[7] - quad[1]) +
+                    Math.hypot((quad[4] - quad[2]) * canvasAspect, quad[5] - quad[3])) /
+                    2
+                )
+              : slot.height || 0.3;
+            const matrix3d =
+              quad && stageSize.w > 4 && stageSize.h > 4
+                ? solvePerspectiveMatrix3d(refW * stageSize.w, refH * stageSize.h, [
+                    quad[0] * stageSize.w,
+                    quad[1] * stageSize.h,
+                    quad[2] * stageSize.w,
+                    quad[3] * stageSize.h,
+                    quad[4] * stageSize.w,
+                    quad[5] * stageSize.h,
+                    quad[6] * stageSize.w,
+                    quad[7] * stageSize.h,
+                  ])
+                : undefined;
+            const slotAspect = Math.max(0.15, (refW * canvasAspect) / Math.max(0.05, refH));
 
             return (
               <div
@@ -214,16 +530,19 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                 }
                 style={{
                   position: 'absolute',
-                  top: `${slot.y * 100}%`,
-                  left: `${slot.x * 100}%`,
-                  width: `${slot.width * 100}%`,
-                  height: `${slot.height * 100}%`,
-                  transform: rot ? `rotate(${rot}deg)` : undefined,
-                  transformOrigin: 'center center',
-                  // Hard boundary: neither the photo nor its SVG mask may paint outside this slot.
-                  overflow: 'hidden',
+                  top: matrix3d ? 0 : `${slot.y * 100}%`,
+                  left: matrix3d ? 0 : `${slot.x * 100}%`,
+                  width: matrix3d ? `${refW * 100}%` : `${slot.width * 100}%`,
+                  height: matrix3d ? `${refH * 100}%` : `${slot.height * 100}%`,
+                  transform: matrix3d ? matrix3d : rot ? `rotate(${rot}deg)` : undefined,
+                  transformOrigin: matrix3d ? '0 0' : 'center center',
+                  backfaceVisibility: matrix3d ? 'visible' : 'hidden',
+                  outline: '1px solid transparent',
+                  willChange: matrix3d || rot ? 'transform' : undefined,
+                  // Hard boundary inside photo box; outer wrapper stays visible only when drawing 1-slot silhouette border.
+                  overflow: applyPerSlotBorder ? 'visible' : 'hidden',
                   isolation: 'isolate',
-                  contain: 'paint',
+                  contain: matrix3d || applyPerSlotBorder ? 'layout' : 'paint',
                   zIndex: slot.zIndex || idx + 2,
                   pointerEvents: isMultiInteractive || hasSingleDrag ? 'auto' : 'none',
                   cursor: isPanning
@@ -232,80 +551,170 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                     ? 'grab'
                     : undefined,
                   touchAction: isMultiInteractive || hasSingleDrag ? 'none' : 'auto',
+                  filter: !isRect ? 'drop-shadow(0 1.5px 4px rgba(0,0,0,0.18))' : undefined,
                 }}
               >
-                {useSvgClip ? (
+                {useSvgClip && (
                   <svg
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="none"
-                    style={{ width: '100%', height: '100%', display: 'block', overflow: 'hidden' }}
+                    width="0"
+                    height="0"
+                    aria-hidden="true"
+                    style={{ position: 'absolute', width: 0, height: 0, pointerEvents: 'none' }}
                   >
                     <defs>
-                      <clipPath id={clipId}>
-                        <path d={svgPath} />
+                      <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+                        <path d={svgPath} transform="scale(0.01 0.01)" />
                       </clipPath>
                     </defs>
-                    <g clipPath={`url(#${clipId})`}>
-                      <image
-                        href={src}
-                        x={tf.pan.x * 0.5}
-                        y={tf.pan.y * 0.5}
-                        width="100"
-                        height="100"
-                        preserveAspectRatio="xMidYMid slice"
-                        style={{
-                          transformOrigin: '50px 50px',
-                          transform: `scale(${tf.zoom})`,
-                        }}
-                      />
-                    </g>
-                    <path
-                      d={svgPath}
-                      fill="none"
-                      stroke={isSel && !compact ? '#b45309' : 'rgba(255,255,255,0.42)'}
-                      strokeWidth={isSel && !compact ? 2.5 : 1.2}
-                    />
                   </svg>
-                ) : (
+                )}
+
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '100%',
+                    overflow: 'hidden',
+                    background: '#f5f5f4',
+                  borderRadius: useSvgClip
+                      ? undefined
+                      : isCircle
+                      ? '50%'
+                      : isRect
+                      ? '2px'
+                      : `${slot.borderRadiusPct ?? 7}%`,
+                    clipPath: useSvgClip ? `url(#${clipId})` : undefined,
+                    border:
+                      !useSvgClip && isSel && !compact
+                        ? '2px solid #b45309'
+                        : !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'dual'
+                        ? '3px solid #ffffff'
+                        : !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'black'
+                        ? '4px solid #18181b'
+                        : !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'white'
+                        ? '4px solid #ffffff'
+                        : !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'gold'
+                        ? '4px solid #d4af37'
+                        : !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'wood'
+                        ? '4px solid #6b4423'
+                        : !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'silver'
+                        ? '4px solid #94a3b8'
+                        : undefined,
+                    outline:
+                      !useSvgClip && applyPerSlotBorder && frameBorderStyle === 'dual'
+                        ? '4px solid #111827'
+                        : undefined,
+                    boxShadow: !useSvgClip ? 'inset 0 0 0 1px rgba(255,255,255,0.28)' : undefined,
+                  }}
+                >
+                  <FittedSlotImg
+                    src={src}
+                    alt={`${product.title} ${slot.label || `preview ${idx + 1}`}`}
+                    zoom={tf.zoom}
+                    pan={tf.pan}
+                    slotRatio={slotAspect}
+                    fitMode={slot.fitMode || 'cover'}
+                    loading={loading}
+                    isPanning={isPanning}
+                  />
                   <div
                     style={{
-                      position: 'relative',
-                      width: '100%',
-                      height: '100%',
-                      overflow: 'hidden',
-                      borderRadius: isCircle
-                        ? '50%'
-                        : isRect
-                        ? '2px'
-                        : `${slot.borderRadiusPct ?? 7}%`,
-                      border: isSel && !compact ? '2px solid #b45309' : undefined,
-                      boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)',
+                      position: 'absolute',
+                      inset: 0,
+                      pointerEvents: 'none',
+                      background:
+                        'linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0) 45%)',
                     }}
-                  >
-                    <img
-                      src={src}
-                      alt={`${product.title} ${slot.label || `preview ${idx + 1}`}`}
-                      loading={loading}
-                      draggable={false}
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        display: 'block',
-                        transform: `translate(${tf.pan.x}%, ${tf.pan.y}%) scale(${tf.zoom})`,
-                        transition: isPanning ? 'none' : 'transform 0.14s ease-out',
-                      }}
-                    />
-                    <div
+                  />
+                  {useSvgClip && !applyPerSlotBorder && (
+                    <svg
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
                       style={{
                         position: 'absolute',
                         inset: 0,
+                        width: '100%',
+                        height: '100%',
                         pointerEvents: 'none',
-                        background:
-                          'linear-gradient(135deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 45%)',
                       }}
-                    />
-                  </div>
+                    >
+                      <path
+                        d={svgPath}
+                        fill="none"
+                        stroke={isSel && !compact ? '#b45309' : 'rgba(255,255,255,0.52)'}
+                        strokeWidth={isSel && !compact ? 2.8 : 1.6}
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+                  )}
+                </div>
+
+                {useSvgClip && applyPerSlotBorder && (
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      overflow: 'visible',
+                      pointerEvents: 'none',
+                      zIndex: 5,
+                    }}
+                  >
+                    {frameBorderStyle === 'dual' ? (
+                      <>
+                        <path
+                          d={svgPath}
+                          fill="none"
+                          stroke="#111827"
+                          strokeWidth={11}
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <path
+                          d={svgPath}
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth={4.5}
+                          strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </>
+                    ) : (
+                      <path
+                        d={svgPath}
+                        fill="none"
+                        stroke={
+                          frameBorderStyle === 'black'
+                            ? '#18181b'
+                            : frameBorderStyle === 'white'
+                            ? '#ffffff'
+                            : frameBorderStyle === 'gold'
+                            ? '#d4af37'
+                            : frameBorderStyle === 'wood'
+                            ? '#6b4423'
+                            : '#94a3b8'
+                        }
+                        strokeWidth={7.5}
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                    {isSel && !compact && (
+                      <path
+                        d={svgPath}
+                        fill="none"
+                        stroke="#f59e0b"
+                        strokeWidth={2}
+                        strokeDasharray="4 3"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                  </svg>
                 )}
 
                 {!compact && isSel && onSlotChangeClick && (
@@ -327,12 +736,157 @@ export const MockupSlotStage: React.FC<MockupSlotStageProps> = ({
                       boxShadow: '0 2px 6px rgba(0,0,0,0.22)',
                     }}
                   >
-                    Change
+                    ↻ Replace #{idx + 1}
                   </button>
                 )}
               </div>
             );
           })}
+
+        {/* Whole-Frame Outer Border for Multi-Grid Collages (wraps full frame perimeter, never inner cell gaps!) */}
+        {activeSlots.length >= 2 && frameBorderStyle && frameBorderStyle !== 'none' && !decorationAssetUrl && (() => {
+          const minX = Math.max(0, Math.min(...activeSlots.map((s) => s.x)));
+          const minY = Math.max(0, Math.min(...activeSlots.map((s) => s.y)));
+          const maxX = Math.min(1, Math.max(...activeSlots.map((s) => s.x + (s.width || 0.2))));
+          const maxY = Math.min(1, Math.max(...activeSlots.map((s) => s.y + (s.height || 0.2))));
+          if (maxX <= minX || maxY <= minY) return null;
+          const borderHex =
+            frameBorderStyle === 'black' || frameBorderStyle === 'dual'
+              ? '#18181b'
+              : frameBorderStyle === 'white'
+              ? '#ffffff'
+              : frameBorderStyle === 'gold'
+              ? '#d4af37'
+              : frameBorderStyle === 'wood'
+              ? '#6b4423'
+              : '#94a3b8';
+          return (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: `${minX * 100}%`,
+                top: `${minY * 100}%`,
+                width: `${(maxX - minX) * 100}%`,
+                height: `${(maxY - minY) * 100}%`,
+                pointerEvents: 'none',
+                zIndex: 35,
+                boxSizing: 'border-box',
+                borderRadius: 4,
+                border: frameBorderStyle === 'dual' ? '4px solid #ffffff' : `5px solid ${borderHex}`,
+                outline: frameBorderStyle === 'dual' ? '6px solid #18181b' : undefined,
+                boxShadow:
+                  frameBorderStyle === 'dual'
+                    ? '0 10px 28px rgba(0,0,0,0.28)'
+                    : '0 8px 24px rgba(0,0,0,0.22)',
+              }}
+            />
+          );
+        })()}
+
+        {renderClockOverlay && photos.length > 0 && (
+          <svg
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 42,
+            }}
+          >
+            {Array.from({ length: 12 }, (_, hIdx) => {
+              const num = hIdx === 0 ? 12 : hIdx;
+              const rad = ((hIdx * 30) * Math.PI) / 180;
+              const nx = 50 + 30.5 * Math.sin(rad);
+              const ny = 50 - 30.5 * Math.cos(rad);
+              return (
+                <text
+                  key={num}
+                  x={nx}
+                  y={ny}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill="#0f172a"
+                  stroke="rgba(255,255,255,0.92)"
+                  strokeWidth="1.2"
+                  style={{ paintOrder: 'stroke', fontFamily: 'Inter, system-ui, sans-serif' }}
+                  fontSize="5.4"
+                  fontWeight="800"
+                >
+                  {num}
+                </text>
+              );
+            })}
+
+        {/* Whole-Frame Outer Border for Multi-Grid Collages (wraps full frame perimeter, never inner cell gaps!) */}
+        {activeSlots.length >= 2 && frameBorderStyle && frameBorderStyle !== 'none' && !decorationAssetUrl && (() => {
+          const minX = Math.max(0, Math.min(...activeSlots.map((s) => s.x)));
+          const minY = Math.max(0, Math.min(...activeSlots.map((s) => s.y)));
+          const maxX = Math.min(1, Math.max(...activeSlots.map((s) => s.x + (s.width || 0.2))));
+          const maxY = Math.min(1, Math.max(...activeSlots.map((s) => s.y + (s.height || 0.2))));
+          if (maxX <= minX || maxY <= minY) return null;
+          const borderHex =
+            frameBorderStyle === 'black' || frameBorderStyle === 'dual'
+              ? '#18181b'
+              : frameBorderStyle === 'white'
+              ? '#ffffff'
+              : frameBorderStyle === 'gold'
+              ? '#d4af37'
+              : frameBorderStyle === 'wood'
+              ? '#6b4423'
+              : '#94a3b8';
+          return (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: `${minX * 100}%`,
+                top: `${minY * 100}%`,
+                width: `${(maxX - minX) * 100}%`,
+                height: `${(maxY - minY) * 100}%`,
+                pointerEvents: 'none',
+                zIndex: 35,
+                boxSizing: 'border-box',
+                borderRadius: 4,
+                border: frameBorderStyle === 'dual' ? '4px solid #ffffff' : `5px solid ${borderHex}`,
+                outline: frameBorderStyle === 'dual' ? '6px solid #18181b' : undefined,
+                boxShadow:
+                  frameBorderStyle === 'dual'
+                    ? '0 10px 28px rgba(0,0,0,0.28)'
+                    : '0 8px 24px rgba(0,0,0,0.22)',
+              }}
+            />
+          );
+        })()}
+            <line x1="50" y1="50" x2="36" y2="41" stroke="rgba(255,255,255,0.88)" strokeWidth="2.8" strokeLinecap="round" />
+            <line x1="50" y1="50" x2="36" y2="41" stroke="#111827" strokeWidth="1.7" strokeLinecap="round" />
+            <line x1="50" y1="50" x2="67" y2="38" stroke="rgba(255,255,255,0.88)" strokeWidth="2.3" strokeLinecap="round" />
+            <line x1="50" y1="50" x2="67" y2="38" stroke="#111827" strokeWidth="1.2" strokeLinecap="round" />
+            <line x1="50" y1="54" x2="50" y2="25" stroke="#b45309" strokeWidth="0.65" strokeLinecap="round" />
+            <circle cx="50" cy="50" r="2.2" fill="#111827" stroke="#f59e0b" strokeWidth="0.7" />
+          </svg>
+        )}
+
+        {decorationAssetUrl && (
+          <img
+            src={decorationAssetUrl}
+            alt=""
+            draggable={false}
+            referrerPolicy="no-referrer"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'fill',
+              pointerEvents: 'none',
+              zIndex: 40,
+            }}
+          />
+        )}
       </div>
     </div>
   );
@@ -351,6 +905,8 @@ interface ProductCustomPreviewProps {
   customPhotos?: string[];
   photoZoom?: number;
   photoPan?: { x: number; y: number };
+  slotTransforms?: Array<{ zoom: number; pan: { x: number; y: number } }>;
+  ignoreGlobalOverrides?: boolean;
   imgClassName?: string;
   imgStyle?: React.CSSProperties;
   loading?: 'lazy' | 'eager';
@@ -363,11 +919,15 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
   customPhotos,
   photoZoom = 1,
   photoPan = { x: 0, y: 0 },
+  slotTransforms,
+  ignoreGlobalOverrides = false,
   imgClassName,
   imgStyle,
   loading = 'lazy',
 }) => {
+  const overlayUid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const { getTemplateForProduct } = useCatalog();
+  const cartCtx = useCartSafe();
   const resolvedTemplate = React.useMemo(
     () =>
       templateProp ||
@@ -385,19 +945,56 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
     [templateProp, getTemplateForProduct, product]
   );
 
-  const effectivePhotos =
+  const productOverrides = !ignoreGlobalOverrides
+    ? cartCtx?.productSlotOverrides?.[product.id]
+    : undefined;
+
+  const baseMasterPhotos =
     customPhotos && customPhotos.length > 0
       ? customPhotos.filter(Boolean)
       : customPhoto
       ? [customPhoto]
       : [];
 
+  const templateSlotCount = Math.max(1, resolvedTemplate?.slots?.length || 1);
+  const { effectivePhotos, effectiveSlotTransforms } = React.useMemo(() => {
+    if (!productOverrides || Object.keys(productOverrides).length === 0) {
+      return {
+        effectivePhotos: baseMasterPhotos,
+        effectiveSlotTransforms: slotTransforms,
+      };
+    }
+    const maxOvIdx = Object.keys(productOverrides).reduce((m, k) => Math.max(m, Number(k) || 0), 0);
+    const total = Math.max(templateSlotCount, baseMasterPhotos.length, maxOvIdx + 1);
+    const photosOut: string[] = [];
+    const tfOut: Array<{ zoom: number; pan: { x: number; y: number } }> = [];
+    for (let i = 0; i < total; i++) {
+      const ov = productOverrides[i];
+      if (ov && ov.src) {
+        photosOut.push(ov.src);
+        tfOut.push({ zoom: ov.zoom || 1, pan: ov.pan || { x: 0, y: 0 } });
+      } else if (ov && ov.empty) {
+        photosOut.push('');
+        tfOut.push({ zoom: 1, pan: { x: 0, y: 0 } });
+      } else if (baseMasterPhotos.length > 0) {
+        photosOut.push(baseMasterPhotos[i % baseMasterPhotos.length]);
+        tfOut.push(slotTransforms?.[i] || { zoom: photoZoom, pan: photoPan });
+      } else {
+        photosOut.push('');
+        tfOut.push({ zoom: 1, pan: { x: 0, y: 0 } });
+      }
+    }
+    return { effectivePhotos: photosOut, effectiveSlotTransforms: tfOut };
+  }, [productOverrides, baseMasterPhotos, templateSlotCount, slotTransforms, photoZoom, photoPan]);
+
+  const hasAnyEffectivePhoto = effectivePhotos.some(Boolean);
+
   const isClock = isClockItem(product.category, product.title);
   const canCustom =
     resolvedTemplate?.capabilities.supportsPhotos ??
     isPhotoCustomizableProduct(product.category, product.title);
 
-  if (!canCustom || effectivePhotos.length === 0) {
+  if (!canCustom || !hasAnyEffectivePhoto) {
     return (
       <img
         src={product.image}
@@ -435,12 +1032,15 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
       <MockupSlotStage
         product={product}
         mockupImage={resolvedTemplate.mockupAssetUrl || product.image}
+        decorationAssetUrl={resolvedTemplate.decorationAssetUrl}
+        renderClockOverlay={resolvedTemplate.renderClockOverlay}
         canvasWidth={resolvedTemplate.canvasWidth}
         canvasHeight={resolvedTemplate.canvasHeight}
         slots={resolvedTemplate.slots}
         photos={effectivePhotos}
         zoom={photoZoom}
         pan={photoPan}
+        slotTransforms={effectiveSlotTransforms}
         imgClassName={imgClassName}
         imgStyle={imgStyle}
         loading={loading}
@@ -455,7 +1055,7 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
 
   if (spec.useOverlay) {
     const safeId = (product.id || 'item').replace(/[^a-zA-Z0-9_-]/g, '');
-    const cutoutClipId = `hsc-card-cut-${safeId}`;
+    const cutoutClipId = `hsc-card-cut-${overlayUid}-${safeId}`;
     const useSvgCutout =
       slotCount <= 1 &&
       (spec.svgHeart ||
@@ -478,6 +1078,7 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
 
     return (
       <div
+        className={`hsc-composite-wrap ${imgClassName || ''}`.trim()}
         style={{
           position: 'relative',
           width: '100%',
@@ -500,7 +1101,7 @@ export const ProductCustomPreview: React.FC<ProductCustomPreviewProps> = ({
           <img
             src={product.image}
             alt={product.title}
-            className={imgClassName}
+            className="hsc-stage-base-img"
             loading={loading}
             referrerPolicy="no-referrer"
             style={{

@@ -38,6 +38,7 @@ export interface FrameCollagePhoto {
   src: string;
   zoom: number;
   pan?: { x: number; y: number };
+  empty?: boolean;
 }
 
 export type CollageLayoutMode = 'grid' | 'mosaic' | 'polaroid';

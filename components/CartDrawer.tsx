@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/context/CartContext';
 import { useCatalog } from '@/context/CatalogContext';
+import { ProductCustomPreview } from '@/components/ProductCustomPreview';
 import { saveOrderToFirestore } from '@/lib/firebase-orders';
 import { sounds } from '@/lib/audio';
 import {
@@ -106,8 +107,30 @@ export const CartDrawer: React.FC = () => {
             </div>
           ) : (
             cart.map((item) => (
-              <div key={`${item.id}-${item.variant}`} className="cart-item-card">
-                <img src={item.image} alt={item.title} className="cart-item-thumb" />
+              <div key={`${item.id}-${item.variant}-${item.designId || ''}`} className="cart-item-card">
+                {item.originalPhotos && item.originalPhotos.length > 0 && item.productId && item.productMockupImage ? (
+                  <div
+                    className="cart-item-thumb"
+                    style={{ padding: 0, overflow: 'hidden', background: '#fafaf9' }}
+                  >
+                    <ProductCustomPreview
+                      product={{
+                        id: item.productId,
+                        title: item.title.replace(/\s*\(#\d+\)$/, ''),
+                        category: item.category || '',
+                        image: item.productMockupImage,
+                      }}
+                      customPhoto={item.originalPhotos[0]}
+                      customPhotos={item.originalPhotos}
+                      slotTransforms={item.slotTransforms}
+                      ignoreGlobalOverrides
+                      loading="eager"
+                      imgStyle={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    />
+                  </div>
+                ) : (
+                  <img src={item.image} alt={item.title} className="cart-item-thumb" />
+                )}
 
                 <div className="cart-item-info">
                   <h4 className="cart-item-title">{item.title}</h4>

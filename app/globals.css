@@ -16218,14 +16218,23 @@ body {
 
 .pdp-simple-hero-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 48px;
     align-items: start;
 }
 
+.pdp-simple-hero-grid > *,
+.pdp-simple-stage-col,
+.pdp-simple-details,
+.pdp-simple-card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
 @media (max-width: 960px) {
     .pdp-simple-hero-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 32px;
         align-items: start;
     }
@@ -16247,6 +16256,10 @@ body {
     background: transparent;
     border: none;
     box-shadow: none;
+}
+
+.pdp-simple-stage-col.has-design-bar .pdp-simple-stage-card {
+    height: clamp(470px, 60vh, 550px);
 }
 
 .pdp-simple-bestseller-badge {
@@ -16359,7 +16372,7 @@ body {
 .pdp-simple-details {
     display: flex;
     flex-direction: column;
-    padding-top: 28px;
+    padding-top: 4px;
 }
 
 @media (max-width: 960px) {
@@ -17274,6 +17287,7 @@ body {
     box-shadow: 0 14px 36px rgba(120, 80, 30, 0.13), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
     transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     position: relative;
+    transform: translateZ(0);
     cursor: pointer;
 }
 
@@ -19732,4 +19746,50 @@ a {
     .mobile-hero-gift-img {
         height: 74px;
     }
+}
+
+/* Composite stage hover synchronization: scale base mockup + photo overlays together */
+.hsc-composite-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transform-style: flat;
+    transition: transform 0.4s ease;
+}
+
+.hsc-stage-base-img,
+.hsc-slot-photo-img {
+    transform: none;
+}
+
+.hsc-composite-wrap img.hsc-slot-photo-img {
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: initial !important;
+    transition: none;
+}
+
+.pdp-rec-card:hover .pdp-rec-card-media .hsc-slot-photo-img,
+.pdp-3d-card-inner:hover .pdp-3d-card-media .hsc-slot-photo-img,
+.gateway-luxury-card:hover .gateway-card-media .hsc-slot-photo-img,
+.universe-pillar-card:hover .universe-card-visual .hsc-slot-photo-img,
+.cat-catalog-card:hover .cat-card-img .hsc-slot-photo-img {
+    /* Slot transform lives inline for zoom/pan; only outer .hsc-composite-wrap scales on hover */
+    filter: none;
+}
+
+.hsc-stage-base-img {
+    transform: none !important;
+}
+
+.pdp-rec-card:hover .pdp-rec-card-media .hsc-composite-wrap,
+.pdp-3d-card-inner:hover .pdp-3d-card-media .hsc-composite-wrap,
+.gateway-luxury-card:hover .gateway-card-media .hsc-composite-wrap,
+.universe-pillar-card:hover .universe-card-visual .hsc-composite-wrap,
+.cat-catalog-card:hover .cat-card-img .hsc-composite-wrap,
+.product-card-luxury:hover .product-real-img {
+    transform: scale(1.06);
 }

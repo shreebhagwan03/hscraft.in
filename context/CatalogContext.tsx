@@ -13,6 +13,7 @@ import {
 import {
   UniversalTemplate,
   inferCapabilitiesAndTemplate,
+  resolveActiveStorefrontTemplate,
 } from '@/lib/personalization-schema';
 import { subscribeUniversalTemplates } from '@/lib/personalization-db';
 
@@ -41,8 +42,8 @@ export interface StoreSettings {
 }
 
 const CATALOG_CACHE_KEY = 'hscraft_store_catalog_cache_v2';
-const SETTINGS_CACHE_KEY = 'hscraft_store_settings_cache_v2';
-const TEMPLATES_CACHE_KEY = 'hscraft_store_templates_cache_v5';
+const SETTINGS_CACHE_KEY = 'hscraft_store_settings_cache_v3';
+const TEMPLATES_CACHE_KEY = 'hscraft_store_templates_cache_v14';
 
 function sanitizeBrandText(value: unknown, replacement = 'HSCraft'): string {
   return String(value ?? '')
@@ -341,8 +342,7 @@ export const CatalogProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const getTemplateForProduct = (product: StorefrontProduct): UniversalTemplate => {
     const found = templateByProductId.get(product.id.toLowerCase());
-    if (found && found.status === 'published') return found;
-    return inferCapabilitiesAndTemplate(product);
+    return resolveActiveStorefrontTemplate(product, found);
   };
 
   return (

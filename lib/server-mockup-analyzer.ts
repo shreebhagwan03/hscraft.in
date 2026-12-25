@@ -3,6 +3,7 @@ import {
   NormalizedSlot,
   TemplateShapeType,
   UniversalTemplate,
+  getShapeSvgPath,
   inferCapabilitiesAndTemplate,
 } from '@/lib/personalization-schema';
 import {
@@ -244,7 +245,7 @@ function traceCustomSvgPath(
   const bh = Math.max(1, maxY - minY + 1);
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;
-  const RAYS = 48;
+  const RAYS = 96;
   const pts: Array<[number, number]> = [];
   const radii: number[] = [];
   const maxR = Math.hypot(bw, bh) * 0.65;
@@ -257,7 +258,7 @@ function traceCustomSvgPath(
     let hy = cy + dy * bh * 0.3;
     let distHit = bw * 0.3;
 
-    for (let st = maxR; st >= 1; st -= 0.75) {
+    for (let st = maxR; st >= 1; st -= 0.5) {
       const px = Math.round(cx + dx * st);
       const py = Math.round(cy + dy * st);
       if (px < minX || px > maxX || py < minY || py > maxY) continue;
@@ -280,12 +281,13 @@ function traceCustomSvgPath(
     Math.sqrt(radii.reduce((s, r) => s + (r - meanR) ** 2, 0) / RAYS) /
     Math.max(1, meanR);
 
+  // Light corner-preserving smoothing removes 1px stairsteps without blunting star/gem peaks
   const smooth = pts.map(([x, y], i) => {
     const p = pts[(i - 1 + RAYS) % RAYS];
     const nx = pts[(i + 1) % RAYS];
     return [
-      Number((0.2 * p[0] + 0.6 * x + 0.2 * nx[0]).toFixed(1)),
-      Number((0.2 * p[1] + 0.6 * y + 0.2 * nx[1]).toFixed(1)),
+      Number((0.08 * p[0] + 0.84 * x + 0.08 * nx[0]).toFixed(1)),
+      Number((0.08 * p[1] + 0.84 * y + 0.08 * nx[1]).toFixed(1)),
     ];
   });
 
@@ -304,6 +306,34 @@ interface DetectedBox {
   shape: TemplateShapeType;
   fillRatio: number;
   svgMaskPath?: string;
+  perspectiveQuad?: [number, number, number, number, number, number, number, number];
+}
+
+function resolveKnownShapeForMockup(title: string, category: string): TemplateShapeType | null {
+  const s = `${category} ${title}`.toLowerCase();
+  if (/\b(jharokha)\b/.test(s)) return 'jharokha';
+  if (/\b(owl|oval)\b/.test(s)) return 'ellipse';
+  if (/4[\s-]*leaf|four[\s-]*leaf|clover|quatrefoil/.test(s)) return '4-leaf';
+  if (/\b(drop|teardrop)\b/.test(s)) return 'drop';
+  if (/\b(balloon)\b/.test(s)) return 'balloon';
+  if (/\b(bean)\b/.test(s)) return 'bean';
+  if (/\b(cloud)\b/.test(s)) return 'cloud';
+  if (/chakra|starburst|sunburst|floral|flower|scallop/.test(s)) return 'starburst';
+  if (/octa/.test(s)) return 'octagon';
+  if (/penta/.test(s)) return 'pentagon';
+  if (/hexa/.test(s)) return 'hexagon';
+  if (/diamond|kite/.test(s)) return 'diamond';
+  if (/triangle/.test(s)) return 'triangle';
+  if (/heart/.test(s)) return 'heart';
+  if (/leaf/.test(s)) return 'leaf';
+  if (/arch|dome|door/.test(s)) return 'arch';
+  if (/circle|round acrylic|round corners|wreath|round/.test(s)) {
+    return /round corners|rounded/.test(s) ? 'rounded' : 'circle';
+  }
+  if (/square/.test(s)) return 'rounded';
+  if (/curved|symmetrical|portrait|stand/.test(s)) return 'rounded';
+  const fallback = detectCutoutShape(title, category);
+  return fallback !== 'rounded' ? (fallback as TemplateShapeType) : null;
 }
 
 function measureSlotFromPixels(
@@ -985,20 +1015,68 @@ function collectComponentsFromMask(
   return out;
 }
 
-function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''): DetectedBox[] {
+function detectFridgeMagnetsCV(
+  rgba: Uint8Array,
+  maps: ImageMaps,
+  W: number,
+  H: number,
+  title = ''
+): DetectedBox[] {
   const N = W * H;
-  const xStart = Math.floor(W * 0.13);
-  const xEnd = W - 4;
-  const yStart = 4;
-  const yEnd = Math.floor(H * 0.835);
+  const cornerWhite = (x: number, y: number) => {
+    const k = (y * W + x) * 4;
+    return rgba[k] > 240 && rgba[k + 1] > 240 && rgba[k + 2] > 240;
+  };
+  const isVignette =
+    cornerWhite(4, 4) && cornerWhite(W - 5, 4) && cornerWhite(4, H - 5) && cornerWhite(W - 5, H - 5);
 
-  const isSteelPixel = (idx: number) =>
-    maps.sat[idx] <= 14 &&
-    maps.lum[idx] >= 62 &&
-    maps.div[idx] <= 6 &&
-    maps.edge[idx] < 10.5;
+  // Measure neutral steel R-B tint on border pixels & 5x5-smoothed R-B map so brushed steel edges stay smooth
+  let rbSum = 0;
+  let rbCnt = 0;
+  for (const [sx, sy] of [[0.2, 0.12], [0.84, 0.12], [0.2, 0.78], [0.84, 0.78]]) {
+    const k = (Math.round(sy * H) * W + Math.round(sx * W)) * 4;
+    if (Math.max(rgba[k], rgba[k + 1], rgba[k + 2]) - Math.min(rgba[k], rgba[k + 1], rgba[k + 2]) < 15) {
+      rbSum += rgba[k] - rgba[k + 2];
+      rbCnt++;
+    }
+  }
+  const baseRB = rbCnt ? rbSum / rbCnt : -5;
+  const rbSmooth = new Float32Array(N);
+  for (let y = 2; y < H - 2; y++) {
+    for (let x = 2; x < W - 2; x++) {
+      let acc = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const kk = ((y + dy) * W + (x + dx)) * 4;
+          acc += rgba[kk] - rgba[kk + 2];
+        }
+      }
+      rbSmooth[y * W + x] = acc / 25;
+    }
+  }
 
-  // Perimeter flood-fill from clean steel edges so white/pale areas INSIDE magnets (fur, shirts, faces) are never hollowed out
+  // Allow up to x=0.93 (covers sharp 45-0017 apex) and y=0.850 (above freezer seal bar for low Door/Top Depth Corners rims)
+  const xStart = Math.floor((isVignette ? 0.22 : 0.14) * W);
+  const xEnd = Math.floor((isVignette ? 0.80 : 0.93) * W);
+  const yStart = Math.floor((isVignette ? 0.18 : 0.03) * H);
+  const yEnd = Math.floor((isVignette ? 0.75 : 0.85) * H);
+
+  const isSteelPixel = (idx: number, x: number, y: number) => {
+    if (isVignette) {
+      const dx = x / W - 0.5;
+      const dy = y / H - 0.5;
+      if (dx * dx + dy * dy > 0.33 * 0.33 && maps.sat[idx] < 18) return true;
+    }
+    return (
+      maps.sat[idx] <= 15 &&
+      maps.lum[idx] >= 60 &&
+      maps.div[idx] <= 6 &&
+      maps.edge[idx] < 10 &&
+      rbSmooth[idx] - baseRB <= 8.5
+    );
+  };
+
+  // Perimeter flood-fill from clean steel edges so white/pale areas INSIDE magnets are never hollowed out
   const steelBg = new Uint8Array(N);
   const q = new Int32Array(N);
   let hd = 0;
@@ -1006,7 +1084,7 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
   const seedSteel = (x: number, y: number) => {
     if (x < xStart || x >= xEnd || y < yStart || y >= yEnd) return;
     const i = y * W + x;
-    if (!steelBg[i] && isSteelPixel(i)) {
+    if (!steelBg[i] && isSteelPixel(i, x, y)) {
       steelBg[i] = 1;
       q[tl++] = i;
     }
@@ -1016,6 +1094,10 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
     seedSteel(x, yStart + 2);
     seedSteel(x, yEnd - 1);
     seedSteel(x, yEnd - 3);
+    if (isVignette) {
+      seedSteel(x, Math.round(0.24 * H));
+      seedSteel(x, Math.round(0.70 * H));
+    }
   }
   for (let y = yStart; y < yEnd; y++) {
     seedSteel(xStart, y);
@@ -1034,9 +1116,13 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
       cy < yEnd - 1 ? c + W : -1,
     ];
     for (const nb of nbs) {
-      if (nb >= 0 && !steelBg[nb] && isSteelPixel(nb)) {
-        steelBg[nb] = 1;
-        q[tl++] = nb;
+      if (nb >= 0 && !steelBg[nb]) {
+        const nx = nb % W;
+        const ny = (nb / W) | 0;
+        if (isSteelPixel(nb, nx, ny)) {
+          steelBg[nb] = 1;
+          q[tl++] = nb;
+        }
       }
     }
   }
@@ -1045,6 +1131,11 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
   for (let y = yStart; y < yEnd; y++) {
     for (let x = xStart; x < xEnd; x++) {
       const idx = y * W + x;
+      if (isVignette) {
+        const dx = x / W - 0.5;
+        const dy = y / H - 0.5;
+        if (dx * dx + dy * dy > 0.33 * 0.33) continue;
+      }
       if (!steelBg[idx]) fg[idx] = 1;
     }
   }
@@ -1060,8 +1151,8 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
     }
   }
 
-  const forceExactSvgShape = !/^(round corners|round acrylic|square acrylic)/i.test(title.trim());
-  const rawComps = collectComponentsFromMask(eroded, fg, W, H, N * 0.016, N * 0.55);
+  const knownShape = resolveKnownShapeForMockup(title, 'fridge-magnets');
+  const rawComps = collectComponentsFromMask(eroded, fg, W, H, N * 0.012, N * 0.55);
   const comps: Array<{ pix: number[]; mask: Uint8Array }> = [];
 
   for (const c of rawComps) {
@@ -1134,29 +1225,36 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
   const boxes = comps
     .map((c) => {
       const box = measureSlotFromPixels(c.pix, W, H, c.mask);
-      if (forceExactSvgShape) {
-        let minX = W, maxX = 0, minY = H, maxY = 0;
-        for (const p of c.pix) {
-          const px = p % W;
-          const py = (p / W) | 0;
-          if (px < minX) minX = px;
-          if (px > maxX) maxX = px;
-          if (py < minY) minY = py;
-          if (py > maxY) maxY = py;
-        }
-        const trace = traceCustomSvgPath(c.mask, W, H, minX, minY, maxX, maxY);
+      let minX = W, maxX = 0, minY = H, maxY = 0;
+      for (const p of c.pix) {
+        const px = p % W;
+        const py = (p / W) | 0;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+      const trace = traceCustomSvgPath(c.mask, W, H, minX, minY, maxX, maxY);
+      // Preserve true 1:1 pixel contour & tilt (`custom-svg`) unless it is an exact axis-symmetric circle,
+      // preventing generic `rotation: 0` presets from distorting tilted diamonds/leaves/drops/clouds/beans.
+      if (knownShape === 'circle' && trace.radialVariance < 0.045) {
         return {
-          x: Number((minX / W).toFixed(3)),
-          y: Number((minY / H).toFixed(3)),
-          width: Number(((maxX - minX + 1) / W).toFixed(3)),
-          height: Number(((maxY - minY + 1) / H).toFixed(3)),
+          ...box,
           rotation: 0,
-          shape: 'custom-svg' as TemplateShapeType,
-          fillRatio: box.fillRatio,
-          svgMaskPath: trace.svgMaskPath,
+          shape: 'circle' as TemplateShapeType,
+          svgMaskPath: undefined,
         };
       }
-      return box;
+      return {
+        x: Number((minX / W).toFixed(3)),
+        y: Number((minY / H).toFixed(3)),
+        width: Number(((maxX - minX + 1) / W).toFixed(3)),
+        height: Number(((maxY - minY + 1) / H).toFixed(3)),
+        rotation: 0,
+        shape: 'custom-svg' as TemplateShapeType,
+        fillRatio: box.fillRatio,
+        svgMaskPath: trace.svgMaskPath,
+      };
     })
     .filter(
       (b) =>
@@ -1171,10 +1269,17 @@ function detectFridgeMagnetsCV(maps: ImageMaps, W: number, H: number, title = ''
     const rowDiff = Math.round(a.y * 4) - Math.round(b.y * 4);
     return rowDiff !== 0 ? rowDiff : a.x - b.x;
   });
-  return boxes.slice(0, 4);
+  const compact =
+    boxes.length <= 4
+      ? boxes
+      : boxes
+          .filter((b) => b.width < 0.44 && b.height < 0.44 && b.x + b.width < 0.90)
+          .sort((a, b) => b.width * b.height - a.width * a.height)
+          .slice(0, 3);
+  return compact.slice(0, 4);
 }
 
-function detectKeychainCharmCV(maps: ImageMaps, W: number, H: number): DetectedBox | null {
+function detectKeychainCharmCV(maps: ImageMaps, W: number, H: number, title = ''): DetectedBox | null {
   const N = W * H;
   const fg = new Uint8Array(N);
   for (let y = Math.floor(H * 0.34); y < Math.floor(H * 0.88); y++) {
@@ -1206,7 +1311,7 @@ function detectKeychainCharmCV(maps: ImageMaps, W: number, H: number): DetectedB
     }
   }
   const comps = collectComponentsFromMask(eroded, fg, W, H, N * 0.035, N * 0.36);
-  let best: { box: DetectedBox; score: number } | null = null;
+  let best: { box: DetectedBox; comp: { pix: number[]; mask: Uint8Array }; score: number } | null = null;
   for (const c of comps) {
     const b = measureSlotFromPixels(c.pix, W, H, c.mask);
     if (b.width < 0.18 || b.height < 0.18 || b.width > 0.54 || b.height > 0.54) continue;
@@ -1216,9 +1321,38 @@ function detectKeychainCharmCV(maps: ImageMaps, W: number, H: number): DetectedB
     const area = b.width * b.height;
     const centerDist = Math.hypot(cx - 0.5, cy - 0.6);
     const sc = area * 2.5 - centerDist;
-    if (!best || sc > best.score) best = { box: b, score: sc };
+    if (!best || sc > best.score) best = { box: b, comp: c, score: sc };
   }
-  return best ? best.box : null;
+  const knownShape = resolveKnownShapeForMockup(title, 'keychains');
+  if (!best) return null;
+  let minX = W, maxX = 0, minY = H, maxY = 0;
+  for (const p of best.comp.pix) {
+    const px = p % W;
+    const py = (p / W) | 0;
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+  }
+  const trace = traceCustomSvgPath(best.comp.mask, W, H, minX, minY, maxX, maxY);
+  if (knownShape === 'circle' && trace.radialVariance < 0.045) {
+    return {
+      ...best.box,
+      rotation: 0,
+      shape: 'circle',
+      svgMaskPath: undefined,
+    };
+  }
+  return {
+    x: Number((minX / W).toFixed(3)),
+    y: Number((minY / H).toFixed(3)),
+    width: Number(((maxX - minX + 1) / W).toFixed(3)),
+    height: Number(((maxY - minY + 1) / H).toFixed(3)),
+    rotation: 0,
+    shape: 'custom-svg',
+    fillRatio: best.box.fillRatio,
+    svgMaskPath: trace.svgMaskPath,
+  };
 }
 
 function detectPhotoStandCV(
@@ -1338,18 +1472,14 @@ function detectPhotoStandCV(
   if (comps.length === 0) return null;
   comps.sort((a, b) => b.pix.length - a.pix.length);
   const top = comps[0];
-  const isRectStand = /portrait|Acrylic Photo Stand$/i.test(title);
+  const isRectStand = /portrait|curved|symmetrical|Acrylic Photo Stand$/i.test(title);
+  const knownShape = resolveKnownShapeForMockup(title, 'photo-stands');
   const box = measureSlotFromPixels(top.pix, W, H, top.mask, isRectStand);
-  if (isRectStand && box.fillRatio >= 0.72) {
-    return { ...box, shape: 'rounded', svgMaskPath: undefined };
+  if (knownShape && knownShape !== 'custom-svg') {
+    return { ...box, rotation: 0, shape: knownShape, svgMaskPath: undefined };
   }
-  if (!isRectStand) {
-    const minX = Math.max(0, Math.round(box.x * W));
-    const minY = Math.max(0, Math.round(box.y * H));
-    const maxX = Math.min(W - 1, Math.round((box.x + box.width) * W));
-    const maxY = Math.min(H - 1, Math.round((box.y + box.height) * H));
-    const trace = traceCustomSvgPath(top.mask, W, H, minX, minY, maxX, maxY);
-    return { ...box, rotation: 0, shape: 'custom-svg', svgMaskPath: trace.svgMaskPath };
+  if (box.fillRatio >= 0.65) {
+    return { ...box, rotation: 0, shape: 'rounded', svgMaskPath: undefined };
   }
   return box;
 }
@@ -1480,14 +1610,136 @@ export interface AnalyzedMockupResult {
   template: UniversalTemplate;
 }
 
+function escapeXmlAttr(str: string): string {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function buildSvgHoleNodes(w: number, h: number, slots: NormalizedSlot[], padPx = 0): string {
+  const nodes: string[] = [];
+  for (const slot of slots) {
+    if ((slot.side || 'front') === 'back') continue;
+    if (Array.isArray(slot.perspectiveQuad) && slot.perspectiveQuad.length === 8) {
+      const q = slot.perspectiveQuad;
+      const pts: Array<[number, number]> = [
+        [q[0] * w, q[1] * h],
+        [q[2] * w, q[3] * h],
+        [q[4] * w, q[5] * h],
+        [q[6] * w, q[7] * h],
+      ];
+      if (padPx !== 0) {
+        const cx = (pts[0][0] + pts[1][0] + pts[2][0] + pts[3][0]) / 4;
+        const cy = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) / 4;
+        const scale = 1 + (padPx * 2) / Math.max(20, Math.hypot(pts[1][0] - pts[0][0], pts[3][1] - pts[0][1]));
+        for (const pt of pts) {
+          pt[0] = cx + (pt[0] - cx) * scale;
+          pt[1] = cy + (pt[1] - cy) * scale;
+        }
+      }
+      nodes.push(`<polygon points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="#ffffff"/>`);
+      continue;
+    }
+    const baseW = Math.max(0.02, slot.width || 0.3) * w;
+    const baseH = Math.max(0.02, slot.height || 0.3) * h;
+    const sw = Math.max(8, baseW + padPx * 2);
+    const sh = Math.max(8, baseH + padPx * 2);
+    const sx = (slot.x || 0) * w - padPx;
+    const sy = (slot.y || 0) * h - padPx;
+    const cx = sx + sw / 2;
+    const cy = sy + sh / 2;
+    const rot = Number(slot.rotation) || 0;
+    const svgPath = getShapeSvgPath(slot.shape, slot.svgMaskPath);
+    const rotAttr = Math.abs(rot) > 0.1 ? ` transform="rotate(${rot.toFixed(2)} ${cx.toFixed(2)} ${cy.toFixed(2)})"` : '';
+    nodes.push(
+      `<g${rotAttr}><svg x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" width="${sw.toFixed(2)}" height="${sh.toFixed(2)}" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${escapeXmlAttr(svgPath)}" fill="#ffffff"/></svg></g>`
+    );
+  }
+  return nodes.join('');
+}
+
+async function buildCleanMagnetMockupDataUrl(origBuf: Buffer, slots: NormalizedSlot[]): Promise<string | undefined> {
+  try {
+    const frontSlots = slots.filter((s) => (s.side || 'front') !== 'back');
+    if (frontSlots.length === 0) return undefined;
+    const S = 640;
+    const { data } = await sharp(origBuf).rotate().resize(S, S, { fit: 'fill' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const basePng = await sharp(origBuf).rotate().resize(S, S, { fit: 'fill' }).ensureAlpha().png().toBuffer();
+
+    const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}">${buildSvgHoleNodes(S, S, frontSlots, 3)}</svg>`;
+    const wipeMask = await sharp(Buffer.from(maskSvg)).resize(S, S, { fit: 'fill' }).ensureAlpha().blur(1.2).png().toBuffer();
+    const punched = await sharp(basePng).composite([{ input: wipeMask, blend: 'dest-out' }]).png().toBuffer();
+
+    const rs: number[] = [];
+    const gs: number[] = [];
+    const bs: number[] = [];
+    for (const [rx, ry] of [[0.2, 0.2], [0.8, 0.2], [0.2, 0.72], [0.8, 0.72]]) {
+      const k = (Math.round(ry * S) * S + Math.round(rx * S)) * 4;
+      if (Math.max(data[k], data[k + 1], data[k + 2]) - Math.min(data[k], data[k + 1], data[k + 2]) < 16) {
+        rs.push(data[k]);
+        gs.push(data[k + 1]);
+        bs.push(data[k + 2]);
+      }
+    }
+    const avgR = rs.length ? Math.round(rs.reduce((a, b) => a + b, 0) / rs.length) : 196;
+    const avgG = gs.length ? Math.round(gs.reduce((a, b) => a + b, 0) / gs.length) : 200;
+    const avgB = bs.length ? Math.round(bs.reduce((a, b) => a + b, 0) / bs.length) : 206;
+
+    const shadowSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><g transform="translate(2 4)">${buildSvgHoleNodes(S, S, frontSlots, 0).replace(/fill="#ffffff"/g, 'fill="rgba(15,23,42,0.26)"')}</g></svg>`;
+    const shadowBuf = await sharp(Buffer.from(shadowSvg)).resize(S, S, { fit: 'fill' }).blur(4).png().toBuffer();
+
+    const cleanWebp = await sharp({ create: { width: S, height: S, channels: 4, background: { r: avgR, g: avgG, b: avgB, alpha: 1 } } })
+      .composite([{ input: shadowBuf, left: 0, top: 0 }, { input: punched, left: 0, top: 0 }])
+      .webp({ quality: 84 })
+      .toBuffer();
+
+    if (cleanWebp.length > 520 * 1024) return undefined;
+    return `data:image/webp;base64,${cleanWebp.toString('base64')}`;
+  } catch {
+    return undefined;
+  }
+}
+
+async function buildCutoutDecorationDataUrl(
+  origBuf: Buffer,
+  origW: number,
+  origH: number,
+  slots: NormalizedSlot[]
+): Promise<string | undefined> {
+  try {
+    const frontSlots = slots.filter((s) => (s.side || 'front') !== 'back');
+    if (frontSlots.length === 0) return undefined;
+
+    for (const maxEdge of [720, 580, 460]) {
+      const scale = Math.min(1, maxEdge / Math.max(origW, origH, 1));
+      const outW = Math.max(120, Math.round(origW * scale));
+      const outH = Math.max(120, Math.round(origH * scale));
+      const basePng = await sharp(origBuf).rotate().resize(outW, outH, { fit: 'fill' }).ensureAlpha().png().toBuffer();
+      const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${outW}" height="${outH}" viewBox="0 0 ${outW} ${outH}">${buildSvgHoleNodes(outW, outH, frontSlots, 0)}</svg>`;
+      const maskBuf = await sharp(Buffer.from(maskSvg)).resize(outW, outH, { fit: 'fill' }).ensureAlpha().blur(1.1).png().toBuffer();
+      const cutout = await sharp(basePng).composite([{ input: maskBuf, blend: 'dest-out' }]).webp({ quality: 84, alphaQuality: 94 }).toBuffer();
+      if (cutout.length <= 500 * 1024 || maxEdge === 460) {
+        return `data:image/webp;base64,${cutout.toString('base64')}`;
+      }
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function analyzeMockupBuffer(options: {
   buffer: Buffer;
   productId: string;
   title: string;
   category: string;
   imageUrl: string;
+  autoGenerateAssets?: boolean;
 }): Promise<AnalyzedMockupResult> {
-  const { buffer, productId, title, category, imageUrl } = options;
+  const { buffer, productId, title, category, imageUrl, autoGenerateAssets = false } = options;
   const inferred = inferCapabilitiesAndTemplate({
     id: productId,
     title,
@@ -1527,6 +1779,7 @@ export async function analyzeMockupBuffer(options: {
     };
   }
 
+  const origMeta = await sharp(buffer).metadata().catch(() => ({ width: undefined, height: undefined }));
   const { data, info } = await sharp(buffer)
     .resize(ANALYSIS_SIZE, ANALYSIS_SIZE, { fit: 'fill' })
     .ensureAlpha()
@@ -1548,7 +1801,7 @@ export async function analyzeMockupBuffer(options: {
 
   // Strategy 1: Brushed Stainless Steel Fridge Magnets (supports 1..4 isolated magnets)
   if (category.toLowerCase() === 'fridge-magnets' || /magnet/i.test(title)) {
-    const magnetBoxes = detectFridgeMagnetsCV(maps, W, H, title);
+    const magnetBoxes = detectFridgeMagnetsCV(rgba, maps, W, H, title);
     if (magnetBoxes.length > 0) {
       detectedBoxes = magnetBoxes;
       strategy = 'cv-fridge-magnet';
@@ -1558,7 +1811,7 @@ export async function analyzeMockupBuffer(options: {
 
   // Strategy 1B: Tabletop Acrylic Keychains (exclude marble desk & silver ring)
   if (detectedBoxes.length === 0 && (category.toLowerCase() === 'keychains' || /keychain/i.test(title))) {
-    const kc = detectKeychainCharmCV(maps, W, H);
+    const kc = detectKeychainCharmCV(maps, W, H, title);
     if (kc) {
       detectedBoxes = [kc];
       strategy = 'cv-keychain';
@@ -1657,18 +1910,27 @@ export async function analyzeMockupBuffer(options: {
           }
           if (solidPix.length > minGrayPix && solidPix.length < N * 0.72) {
             const slot = measureSlotFromPixels(solidPix, W, H, rawM, true);
-            const isStandardGridCell =
-              /\b(grid|collage|masonry|corner star|mosaic|split|panorama|hero|side star)\b/i.test(title) &&
-              !/\b(butterfly|heart|leaf|cloud|circle|round|hexa|balloon|valentine|mom|dad)\b/i.test(title) &&
-              slot.fillRatio >= 0.72;
-            const cleanSlot: DetectedBox = isStandardGridCell
-              ? { ...slot, shape: 'rect', rotation: 0, svgMaskPath: undefined }
-              : slot;
+            const isGridCollageTitle =
+              /\b(grid|collage|masonry|corner star|mosaic|split|panorama|hero|side star|story|valentine|love 4|couple \d)\b/i.test(
+                title
+              ) &&
+              !/\b(butterfly|heart|leaf|cloud|circle collage|round collage|hexa|balloon|bean|egg|moon|wreath|mom|dad)\b/i.test(
+                title
+              );
+            const cleanSlot: DetectedBox =
+              isGridCollageTitle && slot.fillRatio >= 0.48
+                ? {
+                    ...slot,
+                    shape: /rounded|love 4/i.test(title) ? 'rounded' : 'rect',
+                    rotation: 0,
+                    svgMaskPath: undefined,
+                  }
+                : slot;
             if (
               cleanSlot.fillRatio >= 0.48 &&
               cleanSlot.width >= 0.05 &&
               cleanSlot.height >= 0.05 &&
-              !(bgArea / N > 0.78 && phSlots.length === 0 && cleanSlot.width < 0.14 && !isStandardGridCell)
+              !(bgArea / N > 0.78 && phSlots.length === 0 && cleanSlot.width < 0.14 && !isGridCollageTitle)
             ) {
               phSlots.push(cleanSlot);
             }
@@ -1677,6 +1939,298 @@ export async function analyzeMockupBuffer(options: {
       }
     }
     if (phSlots.length > 0) {
+      // If a multi-slot grid is mostly clean rectangles/rounded cells, never leave 1-2 glare-broken cells as jagged custom-svg blobs
+      const rectCount = phSlots.filter((s) => s.shape === 'rect' || s.shape === 'rounded' || s.shape === 'square').length;
+      const isCollageRectGrid =
+        phSlots.length >= 2 &&
+        (rectCount >= Math.ceil(phSlots.length * 0.5) ||
+          /\b(grid|collage|masonry|corner star|mosaic|split|panorama|hero|side star|story)\b/i.test(title));
+
+      if (isCollageRectGrid) {
+        const defaultCellShape: TemplateShapeType = phSlots.some((s) => s.shape === 'rounded') ? 'rounded' : 'rect';
+        for (let idx = 0; idx < phSlots.length; idx++) {
+          const cur = phSlots[idx];
+          if (cur.shape === 'custom-svg' || cur.shape === 'diamond' || cur.shape === 'pentagon' || cur.shape === 'octagon') {
+            cur.shape = defaultCellShape;
+            cur.rotation = 0;
+            cur.svgMaskPath = undefined;
+          }
+        }
+
+        // Compute non-background card bounds so wall-expansion stops cleanly at outer frame border
+        let cardX1 = W - 2;
+        let cardY1 = H - 2;
+        let cardX2 = 1;
+        let cardY2 = 1;
+        for (let y = 2; y < H - 2; y++) {
+          for (let x = 2; x < W - 2; x++) {
+            const idx = y * W + x;
+            if (!bgMask[idx] && (maps.lum[idx] < 244 || maps.sat[idx] >= 12)) {
+              if (x < cardX1) cardX1 = x;
+              if (x > cardX2) cardX2 = x;
+              if (y < cardY1) cardY1 = y;
+              if (y > cardY2) cardY2 = y;
+            }
+          }
+        }
+
+        // Step 1: Expand each fragment outward across white glare & placeholder text,
+        // stopping strictly at dark/colored divider walls, studio backdrop, or any other cell separated by a border.
+        const rowIsDivider = (y: number, spanX1: number, spanX2: number) => {
+          let wallCnt = 0;
+          let bgHits = 0;
+          let tot = 0;
+          const xLo = clamp(spanX1, 2, W - 3);
+          const xHi = clamp(spanX2, xLo + 4, W - 2);
+          for (let x = xLo; x <= xHi; x += 2) {
+            const idx = y * W + x;
+            tot++;
+            if (bgMask[idx]) bgHits++;
+            if (bgMask[idx] || maps.lum[idx] < 155 || maps.sat[idx] >= 20) wallCnt++;
+          }
+          return tot === 0 || bgHits / tot >= 0.35 || wallCnt / tot >= 0.42;
+        };
+
+        const colIsDivider = (x: number, spanY1: number, spanY2: number) => {
+          let wallCnt = 0;
+          let bgHits = 0;
+          let tot = 0;
+          const yLo = clamp(spanY1, 2, H - 3);
+          const yHi = clamp(spanY2, yLo + 4, H - 2);
+          for (let y = yLo; y <= yHi; y += 2) {
+            const idx = y * W + x;
+            tot++;
+            if (bgMask[idx]) bgHits++;
+            if (bgMask[idx] || maps.lum[idx] < 155 || maps.sat[idx] >= 20) wallCnt++;
+          }
+          return tot === 0 || bgHits / tot >= 0.35 || wallCnt / tot >= 0.42;
+        };
+
+        const origBoxes = phSlots.map((s) => ({
+          x1: Math.round(s.x * W),
+          y1: Math.round(s.y * H),
+          x2: Math.round((s.x + s.width) * W),
+          y2: Math.round((s.y + s.height) * H),
+        }));
+
+        for (let idx = 0; idx < phSlots.length; idx++) {
+          const cur = phSlots[idx];
+          const ob = origBoxes[idx];
+          let x1 = clamp(ob.x1, cardX1, cardX2);
+          let y1 = clamp(ob.y1, cardY1, cardY2);
+          let x2 = clamp(ob.x2, x1 + 4, cardX2);
+          let y2 = clamp(ob.y2, y1 + 4, cardY2);
+
+          // Hard directional limits from neighbor cells ONLY when separated by a dark divider wall
+          const hasWallY = (gapStart: number, gapEnd: number, spanX1: number, spanX2: number) => {
+            if (gapEnd < gapStart) return false;
+            const gx1 = clamp(spanX1 + 2, 2, W - 4);
+            const gx2 = clamp(spanX2 - 2, gx1 + 3, W - 2);
+            for (let y = clamp(gapStart, 2, H - 3); y <= clamp(gapEnd, 2, H - 3); y++) {
+              if (rowIsDivider(y, gx1, gx2)) return true;
+            }
+            return false;
+          };
+          const hasWallX = (gapStart: number, gapEnd: number, spanY1: number, spanY2: number) => {
+            if (gapEnd < gapStart) return false;
+            const gy1 = clamp(spanY1 + 2, 2, H - 4);
+            const gy2 = clamp(spanY2 - 2, gy1 + 3, H - 2);
+            for (let x = clamp(gapStart, 2, W - 3); x <= clamp(gapEnd, 2, W - 3); x++) {
+              if (colIsDivider(x, gy1, gy2)) return true;
+            }
+            return false;
+          };
+
+          let minAllowedX = cardX1;
+          let maxAllowedX = cardX2;
+          let minAllowedY = cardY1;
+          let maxAllowedY = cardY2;
+          for (let j = 0; j < origBoxes.length; j++) {
+            if (j === idx) continue;
+            const nb = origBoxes[j];
+            const overlapY = Math.min(ob.y2, nb.y2) - Math.max(ob.y1, nb.y1);
+            const overlapX = Math.min(ob.x2, nb.x2) - Math.max(ob.x1, nb.x1);
+            if (overlapY >= 4) {
+              const sY1 = Math.max(ob.y1, nb.y1);
+              const sY2 = Math.min(ob.y2, nb.y2);
+              if (nb.x2 <= ob.x1 + 2 && hasWallX(nb.x2, ob.x1, sY1, sY2)) {
+                minAllowedX = Math.max(minAllowedX, nb.x2 + 1);
+              }
+              if (nb.x1 >= ob.x2 - 2 && hasWallX(ob.x2, nb.x1, sY1, sY2)) {
+                maxAllowedX = Math.min(maxAllowedX, nb.x1 - 1);
+              }
+            }
+            if (overlapX >= 4) {
+              const sX1 = Math.max(ob.x1, nb.x1);
+              const sX2 = Math.min(ob.x2, nb.x2);
+              if (nb.y2 <= ob.y1 + 2 && hasWallY(nb.y2, ob.y1, sX1, sX2)) {
+                minAllowedY = Math.max(minAllowedY, nb.y2 + 1);
+              }
+              if (nb.y1 >= ob.y2 - 2 && hasWallY(ob.y2, nb.y1, sX1, sX2)) {
+                maxAllowedY = Math.min(maxAllowedY, nb.y1 - 1);
+              }
+            }
+          }
+
+          const padX = Math.max(3, Math.round((x2 - x1) * 0.18));
+          while (y1 > minAllowedY && !rowIsDivider(y1 - 1, x1 + padX, x2 - padX)) y1--;
+          while (y2 < maxAllowedY && !rowIsDivider(y2 + 1, x1 + padX, x2 - padX)) y2++;
+
+          const newPadY = Math.max(3, Math.round((y2 - y1) * 0.15));
+          while (x1 > minAllowedX && !colIsDivider(x1 - 1, y1 + newPadY, y2 - newPadY)) x1--;
+          while (x2 < maxAllowedX && !colIsDivider(x2 + 1, y1 + newPadY, y2 - newPadY)) x2++;
+
+          cur.x = Number((x1 / W).toFixed(3));
+          cur.y = Number((y1 / H).toFixed(3));
+          cur.width = Number(((x2 - x1 + 1) / W).toFixed(3));
+          cur.height = Number(((y2 - y1 + 1) / H).toFixed(3));
+        }
+
+        const dedupeOverlapSlots = (list: DetectedBox[]) => {
+          const out: DetectedBox[] = [];
+          const sorted = list.slice().sort((a, b) => b.width * b.height - a.width * a.height);
+          for (const candidate of sorted) {
+            const dup = out.find((kept) => {
+              const ix = Math.max(0, Math.min(kept.x + kept.width, candidate.x + candidate.width) - Math.max(kept.x, candidate.x));
+              const iy = Math.max(0, Math.min(kept.y + kept.height, candidate.y + candidate.height) - Math.max(kept.y, candidate.y));
+              const inter = ix * iy;
+              const minA = Math.max(0.0001, Math.min(kept.width * kept.height, candidate.width * candidate.height));
+              return inter / minA >= 0.45;
+            });
+            if (!dup) out.push(candidate);
+          }
+          list.length = 0;
+          list.push(...out);
+        };
+
+        // Step 2: Merge duplicate/overlapping fragments
+        dedupeOverlapSlots(phSlots);
+
+        // Step 3: Fine-align smaller cells along matching rows & columns (never shrink taller Hero cells!)
+        for (let idx = 0; idx < phSlots.length; idx++) {
+          const cur = phSlots[idx];
+          const cy = cur.y + cur.height / 2;
+          const rowPeers = phSlots.filter(
+            (other, j) =>
+              j !== idx &&
+              Math.abs(other.y + other.height / 2 - cy) <= 0.05 &&
+              other.height <= cur.height * 1.35 &&
+              cur.height <= other.height * 1.35
+          );
+          if (rowPeers.length > 0) {
+            const medY = rowPeers.map((r) => r.y).sort((a, b) => a - b)[Math.floor(rowPeers.length / 2)];
+            const medH = rowPeers.map((r) => r.height).sort((a, b) => a - b)[Math.floor(rowPeers.length / 2)];
+            if (cur.height < medH * 0.85) {
+              cur.y = Number(medY.toFixed(3));
+              cur.height = Number(medH.toFixed(3));
+            }
+          }
+
+          const curRight = cur.x + cur.width;
+          const colPeers = phSlots.filter((other, j) => {
+            if (j === idx || Math.abs(other.y + other.height / 2 - cy) <= 0.06) return false;
+            const oRight = other.x + other.width;
+            const overlapX = Math.min(curRight, oRight) - Math.max(cur.x, other.x);
+            return overlapX >= Math.min(cur.width, other.width) * 0.45;
+          });
+          if (colPeers.length > 0) {
+            const validPeers = colPeers
+              .filter(
+                (peer) =>
+                  cur.width < peer.width * 0.85 &&
+                  peer.x <= curRight &&
+                  peer.x + peer.width >= cur.x - 0.02 &&
+                  !rowPeers.some(
+                    (r) => peer.x < r.x + r.width + 0.008 && peer.x + peer.width + 0.008 > r.x
+                  )
+              )
+              .sort((a, b) => b.width - a.width);
+            const bestPeer = validPeers[0];
+            if (bestPeer) {
+              cur.x = Number(bestPeer.x.toFixed(3));
+              cur.width = Number(bestPeer.width.toFixed(3));
+            }
+          }
+        }
+        dedupeOverlapSlots(phSlots);
+
+        // Step 4: Recover any grid cell washed out by pure-white reflection where >=2 row peers & >=2 col peers intersect
+        const rowBands: Array<{ y: number; h: number; members: DetectedBox[] }> = [];
+        for (const s of phSlots) {
+          const cyS = s.y + s.height / 2;
+          const b = rowBands.find(
+            (rb) => Math.abs(rb.y + rb.h / 2 - cyS) <= 0.045 && Math.abs(rb.h - s.height) <= 0.05
+          );
+          if (b) {
+            b.members.push(s);
+          } else {
+            rowBands.push({ y: s.y, h: s.height, members: [s] });
+          }
+        }
+        const colBands: Array<{ x: number; w: number; members: DetectedBox[] }> = [];
+        for (const s of phSlots) {
+          const cxS = s.x + s.width / 2;
+          const b = colBands.find(
+            (cb) => Math.abs(cb.x + cb.w / 2 - cxS) <= 0.045 && Math.abs(cb.w - s.width) <= 0.05
+          );
+          if (b) {
+            b.members.push(s);
+          } else {
+            colBands.push({ x: s.x, w: s.width, members: [s] });
+          }
+        }
+
+        const holeCandidates: DetectedBox[] = [];
+        for (const rb of rowBands) {
+          if (rb.members.length < 2) continue;
+          const yR = rb.members.map((m) => m.y).sort((a, b) => a - b)[Math.floor(rb.members.length / 2)];
+          const hR = rb.members.map((m) => m.height).sort((a, b) => a - b)[Math.floor(rb.members.length / 2)];
+          for (const cb of colBands) {
+            if (cb.members.length < 2) continue;
+            const xC = cb.members.map((m) => m.x).sort((a, b) => a - b)[Math.floor(cb.members.length / 2)];
+            const wC = cb.members.map((m) => m.width).sort((a, b) => a - b)[Math.floor(cb.members.length / 2)];
+
+            const overlapsAny = [...phSlots, ...holeCandidates].some((ex) => {
+              const ix = Math.max(0, Math.min(ex.x + ex.width, xC + wC) - Math.max(ex.x, xC));
+              const iy = Math.max(0, Math.min(ex.y + ex.height, yR + hR) - Math.max(ex.y, yR));
+              return ix * iy > 0.0005;
+            });
+            if (overlapsAny) continue;
+
+            // Verify candidate intersection lies inside frame matte with high neutral placeholder brightness
+            const px1 = clamp(Math.round((xC + wC * 0.15) * W), 2, W - 3);
+            const px2 = clamp(Math.round((xC + wC * 0.85) * W), px1 + 2, W - 2);
+            const py1 = clamp(Math.round((yR + hR * 0.15) * H), 2, H - 3);
+            const py2 = clamp(Math.round((yR + hR * 0.85) * H), py1 + 2, H - 2);
+            let lumSum = 0;
+            let bgCnt = 0;
+            let satCnt = 0;
+            let ptTot = 0;
+            for (let py = py1; py <= py2; py += 2) {
+              for (let px = px1; px <= px2; px += 2) {
+                const idx = py * W + px;
+                ptTot++;
+                if (bgMask[idx]) bgCnt++;
+                if (maps.sat[idx] > 28) satCnt++;
+                lumSum += maps.lum[idx];
+              }
+            }
+            if (ptTot > 0 && bgCnt / ptTot < 0.2 && satCnt / ptTot < 0.2 && lumSum / ptTot >= 175) {
+              holeCandidates.push({
+                x: Number(xC.toFixed(3)),
+                y: Number(yR.toFixed(3)),
+                width: Number(wC.toFixed(3)),
+                height: Number(hR.toFixed(3)),
+                rotation: 0,
+                shape: defaultCellShape,
+                fillRatio: 0.95,
+              });
+            }
+          }
+        }
+        phSlots.push(...holeCandidates);
+      }
+
       phSlots.sort((a, b) => {
         const rd = Math.round(a.y * 5) - Math.round(b.y * 5);
         return rd !== 0 ? rd : a.x - b.x;
@@ -1731,6 +2285,7 @@ export async function analyzeMockupBuffer(options: {
           rotation: b.rotation || 0,
           shape: b.shape,
           svgMaskPath: b.svgMaskPath,
+          ...(b.perspectiveQuad ? { perspectiveQuad: b.perspectiveQuad } : {}),
           required: idx === 0,
           zIndex: idx + 1,
           faceDetectFit: true,
@@ -1754,9 +2309,48 @@ export async function analyzeMockupBuffer(options: {
       : 'mockup';
 
   const maxPhotos = Math.max(slots.length, gridExpected, 1);
+  const mockupCanvasW =
+    finalBackdropMode === 'mockup' && origMeta.width && origMeta.height
+      ? 1000
+      : inferred.canvasWidth;
+  const mockupCanvasH =
+    finalBackdropMode === 'mockup' && origMeta.width && origMeta.height
+      ? Math.max(300, Math.round(1000 * (origMeta.height / origMeta.width)))
+      : inferred.canvasHeight;
+  let generatedMockupUrl = inferred.mockupAssetUrl;
+  let generatedDecorationUrl = inferred.decorationAssetUrl;
+  let assetNote = '';
+
+  if (autoGenerateAssets && detectedBoxes.length > 0 && buffer.length > 0 && finalBackdropMode === 'mockup') {
+    if (strategy === 'cv-fridge-magnet') {
+      const cleaned = await buildCleanMagnetMockupDataUrl(buffer, slots);
+      if (cleaned) {
+        generatedMockupUrl = cleaned;
+        generatedDecorationUrl = '';
+        assetNote = ' + 1:1 clean interior';
+      }
+    } else if (strategy === 'cv-keychain' || strategy === 'cv-photo-stand' || strategy === 'cv-luggage-tag' || slots.some((s) => s.shape !== 'rect' && s.shape !== 'square')) {
+      const overlay = await buildCutoutDecorationDataUrl(
+        buffer,
+        origMeta.width || 640,
+        origMeta.height || 640,
+        slots
+      );
+      if (overlay) {
+        generatedMockupUrl = imageUrl || inferred.mockupAssetUrl;
+        generatedDecorationUrl = overlay;
+        assetNote = ' + 1:1 cutout overlay';
+      }
+    }
+  }
+
   const template: UniversalTemplate = {
     ...inferred,
+    canvasWidth: mockupCanvasW,
+    canvasHeight: mockupCanvasH,
     backdropMode: finalBackdropMode,
+    mockupAssetUrl: generatedMockupUrl,
+    decorationAssetUrl: generatedDecorationUrl,
     transparentBackground: finalBackdropMode === 'mockup' ? false : inferred.transparentBackground,
     slots,
     capabilities: {
@@ -1769,7 +2363,7 @@ export async function analyzeMockupBuffer(options: {
     },
     isAutoSuggested: detectedBoxes.length === 0,
     needsManualReview: confidence === 'low',
-    notes: `Detected via ${strategy} (${slots.length} slot${slots.length === 1 ? '' : 's'})`,
+    notes: `Detected via ${strategy} (${slots.length} slot${slots.length === 1 ? '' : 's'})${assetNote}`,
     updatedAt: Date.now(),
   };
 

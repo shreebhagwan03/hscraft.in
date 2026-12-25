@@ -58,11 +58,14 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     setGlobalCustomPhoto,
     setPhotoZoom,
     resetPhotoTransform,
+    resolveProductSlotPhotos,
+    productSlotOverrides,
   } = useCart();
   const {
     products: firestoreProducts,
     categories: firestoreCategories,
     isCatalogLoaded,
+    getTemplateForProduct,
   } = useCatalog();
   const activeProducts = firestoreProducts.length > 0 ? firestoreProducts : products;
   const activeCategories = firestoreCategories.length > 0 ? firestoreCategories : categories;
@@ -160,13 +163,30 @@ export function ShopClient({ initialCategory, categories, products }: ShopClient
     sounds.playPop(520);
     setAddedId(p.id);
 
+    const tpl = getTemplateForProduct(p);
+    const canCustom = tpl?.capabilities.supportsPhotos ?? isPhotoCustomizableProduct(p.category, p.title);
+    const slotCount = Math.max(1, tpl?.slots?.length || 1);
+    const resolvedPhotos = canCustom ? resolveProductSlotPhotos(p.id, slotCount).filter(Boolean) : [];
+    const overrides = productSlotOverrides[p.id] || {};
+    const slotTransforms = resolvedPhotos.map((_, idx) =>
+      overrides[idx]
+        ? { zoom: overrides[idx].zoom || 1, pan: overrides[idx].pan || { x: 0, y: 0 } }
+        : { zoom: photoZoom, pan: photoPan }
+    );
+
     addToCart({
       id: p.id,
+      productId: p.id,
+      productMockupImage: p.image,
       title: p.title,
       category: p.categoryName,
       variant: p.specs.split('•')[0]?.trim() || 'Atelier Edition',
       price: p.price,
-      image: customPhoto && isPhotoCustomizableProduct(p.category, p.title) ? customPhoto : p.image,
+      image: resolvedPhotos[0] || p.image,
+      originalPhotos: resolvedPhotos.length > 0 ? resolvedPhotos : undefined,
+      slotTransforms: resolvedPhotos.length > 0 ? slotTransforms : undefined,
+      templateId: tpl?.id,
+      templateVersion: tpl?.version,
     });
 
     try {

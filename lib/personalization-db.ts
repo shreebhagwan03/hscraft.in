@@ -14,8 +14,12 @@ import { db } from '@/lib/firebase';
 import {
   CustomerDesignRecord,
   ProductLiteInput,
+  TemplateVersionSnapshot,
   UniversalTemplate,
+  applySnapshotToTemplate,
+  extractTemplateSnapshot,
   inferCapabilitiesAndTemplate,
+  validateUniversalTemplate,
 } from '@/lib/personalization-schema';
 
 const WEBSITE_ROOT = 'website';
@@ -88,11 +92,65 @@ export async function getProductTemplateFromFirestore(
 export async function saveUniversalTemplateToFirestore(
   template: UniversalTemplate
 ): Promise<UniversalTemplate> {
+  const id = safeId(template.id || `tpl-${template.productId}`);
+  const now = Date.now();
+
+  // Preserve previous publishedSnapshot when saving a newer draft so storefront stays intact
+  let existingPublished: TemplateVersionSnapshot | undefined = template.publishedSnapshot;
+  let existingHistory: TemplateVersionSnapshot[] = Array.isArray(template.versionHistory)
+    ? [...template.versionHistory]
+    : [];
+
+  if ((template.status === 'draft' || template.status === 'archived') && (!existingPublished || existingHistory.length === 0)) {
+    try {
+      const existingSnap = await getDoc(templateDocRef(id));
+      if (existingSnap.exists()) {
+        const prev = existingSnap.data() as UniversalTemplate;
+        if (!existingPublished) {
+          existingPublished =
+            prev.publishedSnapshot ||
+            (prev.status === 'published' ? extractTemplateSnapshot(prev) : undefined);
+        }
+        if (existingHistory.length === 0 && Array.isArray(prev.versionHistory)) {
+          existingHistory = prev.versionHistory;
+        }
+      }
+    } catch {
+      // Ignore read errors and continue with in-memory snapshot state
+    }
+  }
+
+  if (template.status === 'published') {
+    const check = validateUniversalTemplate(template);
+    if (!check.valid) {
+      throw new Error(`Cannot publish invalid template: ${check.errors.join(' ')}`);
+    }
+  }
+
+  const nextSnap = extractTemplateSnapshot({
+    ...template,
+    id,
+    updatedAt: now,
+  });
+
+  const mergedHistory = [
+    nextSnap,
+    ...existingHistory.filter((h) => h.version !== nextSnap.version || h.status !== nextSnap.status),
+  ].slice(0, 12);
+
   const payload: UniversalTemplate = {
     ...template,
-    id: safeId(template.id || `tpl-${template.productId}`),
-    updatedAt: Date.now(),
-    createdAt: template.createdAt || Date.now(),
+    id,
+    schemaVersion: 2,
+    publishedSnapshot:
+      template.status === 'published'
+        ? nextSnap
+        : template.status === 'archived'
+        ? undefined
+        : existingPublished,
+    versionHistory: mergedHistory,
+    updatedAt: now,
+    createdAt: template.createdAt || now,
   };
 
   await setDoc(templateDocRef(payload.id), JSON.parse(JSON.stringify(payload)), { merge: true });
@@ -116,8 +174,10 @@ export async function saveUniversalTemplateToFirestore(
           templateVersion: payload.version,
           templateStatus: payload.status,
           customizable: payload.capabilities.customizable,
+          personalizationEnabled:
+            payload.disabledByAdmin ? false : payload.capabilities.customizable,
           capabilities: JSON.parse(JSON.stringify(payload.capabilities)),
-          updatedAt: Date.now(),
+          updatedAt: now,
         },
         { merge: true }
       );
@@ -133,16 +193,47 @@ export async function duplicateUniversalTemplateVersion(
   template: UniversalTemplate,
   asDraft = true
 ): Promise<UniversalTemplate> {
-  const nextVersion = (Number(template.version) || 1) + 1;
+  const maxHistVersion = (template.versionHistory || []).reduce(
+    (m, h) => Math.max(m, h.version || 0),
+    0
+  );
+  const nextVersion = Math.max(Number(template.version) || 1, maxHistVersion) + 1;
+  const preservedPublished =
+    template.publishedSnapshot ||
+    (template.status === 'published' ? extractTemplateSnapshot(template) : undefined);
+
   const cloned: UniversalTemplate = {
     ...JSON.parse(JSON.stringify(template)),
     id: safeId(`tpl-${template.productId}`),
     version: nextVersion,
     status: asDraft ? 'draft' : 'published',
+    publishedSnapshot: preservedPublished,
     isAutoSuggested: false,
     updatedAt: Date.now(),
   };
   return saveUniversalTemplateToFirestore(cloned);
+}
+
+export async function rollbackUniversalTemplateVersion(
+  template: UniversalTemplate,
+  targetSnapshot: TemplateVersionSnapshot,
+  publishImmediately = false
+): Promise<UniversalTemplate> {
+  const maxHistVersion = (template.versionHistory || []).reduce(
+    (m, h) => Math.max(m, h.version || 0),
+    Number(template.version) || 1
+  );
+  const nextVersion = maxHistVersion + 1;
+  const rolled = applySnapshotToTemplate(
+    template,
+    targetSnapshot,
+    publishImmediately ? 'published' : 'draft',
+    nextVersion
+  );
+  rolled.notes = `Rolled back from v${targetSnapshot.version} into v${nextVersion}`;
+  rolled.isAutoSuggested = false;
+  rolled.needsManualReview = false;
+  return saveUniversalTemplateToFirestore(rolled);
 }
 
 export async function deleteUniversalTemplateFromFirestore(templateId: string): Promise<void> {
@@ -151,11 +242,12 @@ export async function deleteUniversalTemplateFromFirestore(templateId: string): 
 
 /**
  * Generates and persists starter templates in batches for eligible products missing templates.
+ * Uncertain/manual-review products are ALWAYS saved as Draft rather than auto-published.
  */
 export async function bootstrapMissingTemplatesInFirestore(
   products: ProductLiteInput[],
   existingTemplates: UniversalTemplate[],
-  publishImmediately = true
+  publishHighConfidence = false
 ): Promise<number> {
   const byProductId = new Set(existingTemplates.map((t) => t.productId.toLowerCase()));
   const missing = products.filter((p) => !byProductId.has(p.id.toLowerCase()));
@@ -168,7 +260,17 @@ export async function bootstrapMissingTemplatesInFirestore(
     const batch = writeBatch(db);
     for (const prod of slice) {
       const generated = inferCapabilitiesAndTemplate(prod);
-      generated.status = generated.capabilities.customizable && publishImmediately ? 'published' : 'draft';
+      const canAutoPub =
+        generated.capabilities.customizable &&
+        publishHighConfidence &&
+        !generated.needsManualReview &&
+        prod.personalizationEnabled !== false;
+      generated.status = canAutoPub ? 'published' : 'draft';
+      generated.schemaVersion = 2;
+      if (generated.status === 'published') {
+        generated.publishedSnapshot = extractTemplateSnapshot(generated);
+      }
+      generated.versionHistory = [extractTemplateSnapshot(generated)];
       const ref = templateDocRef(generated.id);
       batch.set(ref, JSON.parse(JSON.stringify(generated)), { merge: true });
       created += 1;
@@ -188,7 +290,19 @@ export async function saveCustomerDesignToFirestore(
     updatedAt: Date.now(),
     createdAt: design.createdAt || Date.now(),
   };
-  await setDoc(customerDesignDocRef(id), JSON.parse(JSON.stringify(clean)), { merge: true });
+
+  // Prevent Firestore >1MB document rejection when 300 DPI inline buffers are large;
+  // Admin Orders tab regenerates full 300 DPI artwork cleanly from preserved slots + templateSnapshot.
+  let serialized = JSON.parse(JSON.stringify(clean)) as CustomerDesignRecord;
+  if (JSON.stringify(serialized).length > 820_000) {
+    serialized = {
+      ...serialized,
+      frontArtworkUrl: undefined,
+      backArtworkUrl: undefined,
+    };
+  }
+
+  await setDoc(customerDesignDocRef(id), serialized, { merge: true });
   return id;
 }
 

@@ -26,6 +26,7 @@ export async function saveOrderToFirestore(
 
         return {
           id: it.id,
+          productId: it.productId || it.id,
           title: it.title,
           category: it.category || '',
           variant: it.variant || '',
@@ -38,6 +39,8 @@ export async function saveOrderToFirestore(
           templateId: it.templateId || '',
           templateVersion: it.templateVersion || 1,
           previewUrl: it.previewUrl || framed || '',
+          frontArtworkUrl: it.frontArtworkUrl || '',
+          backArtworkUrl: it.backArtworkUrl || '',
           customTextSummary: it.customTextSummary || '',
           exportStatus: it.exportStatus || (it.designId ? 'ready' : 'pending'),
         };

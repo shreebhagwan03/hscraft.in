@@ -23,6 +23,7 @@ export type TemplateShapeType =
   | 'drop'
   | 'balloon'
   | 'bean'
+  | 'star'
   | 'starburst'
   | 'octagon'
   | 'pentagon'
@@ -37,7 +38,7 @@ export const UNIVERSAL_SHAPE_SVG_PATHS: Record<Exclude<TemplateShapeType, 'custo
   square: CUTOUT_SVG_PATHS.square,
   rounded: CUTOUT_SVG_PATHS.rounded,
   circle: CUTOUT_SVG_PATHS.circle,
-  ellipse: 'M50 8 A44 38 0 1 1 49.9 8 Z',
+  ellipse: 'M50 0 A50 50 0 1 1 49.9 0 Z',
   diamond: CUTOUT_SVG_PATHS.diamond,
   triangle: CUTOUT_SVG_PATHS.triangle,
   heart: CUTOUT_SVG_PATHS.heart,
@@ -47,12 +48,13 @@ export const UNIVERSAL_SHAPE_SVG_PATHS: Record<Exclude<TemplateShapeType, 'custo
   drop: CUTOUT_SVG_PATHS.drop,
   balloon: CUTOUT_SVG_PATHS.balloon,
   bean: CUTOUT_SVG_PATHS.bean,
+  star: 'M50 4 L63 34 L96 38 L71 61 L78 94 L50 78 L22 94 L29 61 L4 38 L37 34 Z',
   starburst: CUTOUT_SVG_PATHS.starburst,
   octagon: CUTOUT_SVG_PATHS.octagon,
   pentagon: CUTOUT_SVG_PATHS.pentagon,
   hexagon: CUTOUT_SVG_PATHS.hexagon,
   arch: CUTOUT_SVG_PATHS.arch,
-  jharokha: 'M12 94 L12 46 Q12 22 30 16 Q42 8 50 4 Q58 8 70 16 Q88 22 88 46 L88 94 Z',
+  jharokha: 'M6 96 L6 46 Q6 20 26 14 Q40 6 50 3 Q60 6 74 14 Q94 20 94 46 L94 96 Z',
 };
 
 export interface ProductCapabilities {
@@ -84,8 +86,12 @@ export interface NormalizedSlot {
   svgMaskPath?: string; // in normalized 0..100 viewBox
   required: boolean;
   zIndex: number;
+  /** Optional 4-corner normalized [tlX, tlY, trX, trY, brX, brY, blX, blY] quad in 0..1 stage coords for tilted 3D mockups */
+  perspectiveQuad?: [number, number, number, number, number, number, number, number];
+  fitMode?: 'cover' | 'contain';
   faceDetectFit?: boolean;
   bleedPct?: number;
+  safeAreaPct?: number;
 }
 
 export interface NormalizedTextSlot {
@@ -121,17 +127,66 @@ export type BackdropMode =
   | 'studio-clock'
   | 'studio-nameplate';
 
-export interface UniversalTemplate {
+export type TemplateStatus = 'draft' | 'published' | 'archived';
+export type OrientationMode = 'locked' | 'auto' | 'portrait' | 'landscape';
+
+export interface TemplateSizeOption {
   id: string;
-  productId: string;
-  productTitle?: string;
-  categoryId: string;
-  productType: string;
-  name: string;
+  label: string;
+  widthInches: number;
+  heightInches: number;
+  dpi?: number;
+  extraPrice: number;
+}
+
+export interface TemplateVariantOption {
+  id: string;
+  label: string;
+  extraPrice: number;
+  thicknessMm?: number;
+  materialType?: 'acrylic' | 'wood' | 'metal' | 'matte' | 'gloss';
+  colorHex?: string;
+}
+
+export interface Template3DConfig {
+  enabled: boolean;
+  modelType:
+    | 'acrylic-block'
+    | 'framed-board'
+    | 'clock-disc'
+    | 'keychain-slab'
+    | 'nameplate-plaque'
+    | 'custom-glb';
+  modelUrl?: string;
+  thicknessMm: number;
+  materialPreset: 'acrylic' | 'wood' | 'metal' | 'matte' | 'gloss';
+  edgeColorHex?: string;
+  allowFrontBack: boolean;
+}
+
+export interface SelectedCustomizationOptions {
+  sizeId?: string;
+  sizeLabel?: string;
+  widthInches?: number;
+  heightInches?: number;
+  dpi?: number;
+  thicknessLabel?: string;
+  thicknessMm?: number;
+  materialLabel?: string;
+  materialPreset?: Template3DConfig['materialPreset'];
+  finishLabel?: string;
+  orientation?: 'portrait' | 'landscape' | 'square';
+  priceExtra?: number;
+}
+
+export interface TemplateVersionSnapshot {
   version: number;
-  status: 'draft' | 'published';
-  isAutoSuggested?: boolean;
-  needsManualReview?: boolean;
+  status: TemplateStatus;
+  savedAt: number;
+  manualLocked?: boolean;
+  slots: NormalizedSlot[];
+  textLayers: NormalizedTextSlot[];
+  capabilities: ProductCapabilities;
   canvasWidth: number;
   canvasHeight: number;
   physicalWidthInches: number;
@@ -144,7 +199,57 @@ export interface UniversalTemplate {
   mockupAssetUrl: string;
   backgroundBackAssetUrl?: string;
   mockupBackAssetUrl?: string;
+  decorationAssetUrl?: string;
+  renderClockOverlay?: boolean;
   backdropMode: BackdropMode;
+  orientationMode?: OrientationMode;
+  supportsOrientationSwitch?: boolean;
+  sizeOptions?: TemplateSizeOption[];
+  thicknessOptions?: TemplateVariantOption[];
+  materialOptions?: TemplateVariantOption[];
+  finishOptions?: TemplateVariantOption[];
+  threeDConfig?: Template3DConfig;
+  notes?: string;
+}
+
+export interface UniversalTemplate {
+  id: string;
+  productId: string;
+  productTitle?: string;
+  categoryId: string;
+  productType: string;
+  name: string;
+  version: number;
+  status: TemplateStatus;
+  schemaVersion?: number;
+  disabledByAdmin?: boolean;
+  manualLocked?: boolean;
+  isAutoSuggested?: boolean;
+  needsManualReview?: boolean;
+  publishedSnapshot?: TemplateVersionSnapshot;
+  versionHistory?: TemplateVersionSnapshot[];
+  canvasWidth: number;
+  canvasHeight: number;
+  physicalWidthInches: number;
+  physicalHeightInches: number;
+  dpi: number;
+  bleedInches: number;
+  safeAreaPct: number;
+  transparentBackground: boolean;
+  backgroundAssetUrl: string;
+  mockupAssetUrl: string;
+  backgroundBackAssetUrl?: string;
+  mockupBackAssetUrl?: string;
+  decorationAssetUrl?: string;
+  renderClockOverlay?: boolean;
+  backdropMode: BackdropMode;
+  orientationMode?: OrientationMode;
+  supportsOrientationSwitch?: boolean;
+  sizeOptions?: TemplateSizeOption[];
+  thicknessOptions?: TemplateVariantOption[];
+  materialOptions?: TemplateVariantOption[];
+  finishOptions?: TemplateVariantOption[];
+  threeDConfig?: Template3DConfig;
   slots: NormalizedSlot[];
   textLayers: NormalizedTextSlot[];
   capabilities: ProductCapabilities;
@@ -161,6 +266,9 @@ export interface CustomerSlotState {
   offsetX: number;
   offsetY: number;
   rotation: number;
+  /** Optional 4-corner normalized [tlX, tlY, trX, trY, brX, brY, blX, blY] quad in 0..1 stage coords for tilted 3D mockups */
+  perspectiveQuad?: [number, number, number, number, number, number, number, number];
+  fitMode?: 'cover' | 'contain';
   faceCenter?: { x: number; y: number } | null;
 }
 
@@ -181,7 +289,9 @@ export interface CustomerDesignRecord {
   categoryId: string;
   templateId: string;
   templateVersion: number;
+  templateSnapshot?: TemplateVersionSnapshot;
   variantLabel?: string;
+  selectedOptions?: SelectedCustomizationOptions;
   slots: CustomerSlotState[];
   textStates: CustomerTextState[];
   previewUrl: string;
@@ -216,6 +326,7 @@ export interface ProductLiteInput {
   category: string;
   categoryName?: string;
   image?: string;
+  personalizationEnabled?: boolean;
 }
 
 /**
@@ -275,13 +386,12 @@ export function inferCapabilitiesAndTemplate(product: ProductLiteInput): Univers
     };
   }
 
-  // 1. NAMEPLATES, KIDS DOOR SIGNS & FIXED-ARTWORK TEXT CUTOUTS (Text-first customization)
+  // 1. NAMEPLATES & DOOR SIGNS (Text-first customization)
   if (
     cat === 'nameplates' ||
     t.includes('nameplate') ||
     t.includes('name plate') ||
-    t.includes('door sign') ||
-    t.includes('welcome baby pram')
+    t.includes('door sign')
   ) {
     const hasPhotoCue = /\b(photo|photos|collage|pic|pics|family photo)\b/i.test(title);
     return {
@@ -409,8 +519,15 @@ export function inferCapabilitiesAndTemplate(product: ProductLiteInput): Univers
 
   // 2. KEYCHAINS (2 Keychains Front + Back = up to 4 independent slots!)
   if (cat === 'keychains' || t.includes('keychain') || t.includes('keyring')) {
-    const slotCount = Math.max(1, detectPhotoGridCount(title, cat));
-    const hasFrontBack = t.includes('front and back') || slotCount >= 2;
+    const explicitFrontBack =
+      t.includes('front and back') ||
+      t.includes('front & back') ||
+      t.includes('dual sided') ||
+      t.includes('double sided') ||
+      t.includes('2 side') ||
+      t.includes('both side');
+    const slotCount = Math.max(explicitFrontBack ? 2 : 1, detectPhotoGridCount(title, cat));
+    const hasFrontBack = explicitFrontBack || slotCount >= 2;
     const slots: NormalizedSlot[] = [];
     for (let i = 0; i < slotCount; i++) {
       const side: 'front' | 'back' = hasFrontBack && i >= Math.ceil(slotCount / 2) ? 'back' : 'front';
@@ -1124,4 +1241,488 @@ export function inferCapabilitiesAndTemplate(product: ProductLiteInput): Univers
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export interface TemplateValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+export function isValidSvgPathString(pathStr?: string): boolean {
+  const s = (pathStr || '').trim();
+  if (!s || s.length < 6) return false;
+  // Must start with M/m move command and contain valid SVG path tokens only
+  return /^[Mm]\s*[-\d.,\s]+[A-Za-z0-9\s.,-]+$/.test(s) && /[LlHhVvCcSsQqTtAaZz]/.test(s);
+}
+
+/**
+ * Validates normalized bounds, SVG paths, capabilities, front/back sides,
+ * physical print dimensions, DPI, bleed, and accidental overlap before publishing.
+ */
+export function validateUniversalTemplate(template: UniversalTemplate): TemplateValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  if (!template.productId) errors.push('Template is missing productId.');
+  if (!template.capabilities) errors.push('Template is missing capabilities matrix.');
+
+  const physW = Number(template.physicalWidthInches) || 0;
+  const physH = Number(template.physicalHeightInches) || 0;
+  const dpi = Number(template.dpi) || 0;
+  const bleed = Number(template.bleedInches) || 0;
+
+  if (physW <= 0 || physH <= 0) {
+    errors.push('Physical print width and height must be greater than 0 inches.');
+  }
+  if (dpi < 150 || dpi > 600) {
+    errors.push('Export DPI must be between 150 and 600.');
+  }
+  if (bleed < 0 || bleed >= Math.min(physW || 1, physH || 1) * 0.4) {
+    errors.push('Bleed margin must be non-negative and smaller than 40% of print size.');
+  }
+
+  const slots = template.slots || [];
+  const textLayers = template.textLayers || [];
+
+  if (template.capabilities?.customizable) {
+    if (template.capabilities.supportsPhotos && slots.length === 0) {
+      errors.push('Photo-enabled template must contain at least one photo slot.');
+    }
+    if (
+      !template.capabilities.supportsPhotos &&
+      template.capabilities.supportsText &&
+      textLayers.length === 0
+    ) {
+      errors.push('Text-only personalized template must contain at least one text layer.');
+    }
+  }
+
+  const seenSlotIds = new Set<string>();
+  for (const s of slots) {
+    if (!s.id || !s.id.trim()) {
+      errors.push('Every photo slot must have a unique non-empty ID.');
+    } else if (seenSlotIds.has(s.id)) {
+      errors.push(`Duplicate slot ID detected: "${s.id}".`);
+    } else {
+      seenSlotIds.add(s.id);
+    }
+
+    if (s.side !== 'front' && s.side !== 'back') {
+      errors.push(`Slot "${s.label || s.id}" has invalid side "${s.side}".`);
+    }
+    if (s.width <= 0.01 || s.height <= 0.01) {
+      errors.push(`Slot "${s.label || s.id}" has zero or tiny dimensions.`);
+    }
+    if (s.x < -0.001 || s.y < -0.001 || s.x + s.width > 1.005 || s.y + s.height > 1.005) {
+      errors.push(`Slot "${s.label || s.id}" exceeds the 0..1 normalized canvas bounds.`);
+    }
+    if (s.shape === 'custom-svg' && !isValidSvgPathString(s.svgMaskPath)) {
+      errors.push(`Slot "${s.label || s.id}" uses custom-svg without a valid SVG mask path.`);
+    }
+    if (s.perspectiveQuad !== undefined) {
+      if (
+        !Array.isArray(s.perspectiveQuad) ||
+        s.perspectiveQuad.length !== 8 ||
+        s.perspectiveQuad.some((n) => typeof n !== 'number' || !Number.isFinite(n) || n < -0.1 || n > 1.1)
+      ) {
+        errors.push(`Slot "${s.label || s.id}" has an invalid 4-corner perspective quad.`);
+      }
+    }
+  }
+
+  // Warn on significant unintentional overlap between same-side slots
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length; j++) {
+      const a = slots[i];
+      const b = slots[j];
+      if ((a.side || 'front') !== (b.side || 'front')) continue;
+      const ix = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x));
+      const iy = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+      const interArea = ix * iy;
+      const minArea = Math.max(0.0001, Math.min(a.width * a.height, b.width * b.height));
+      if (interArea / minArea > 0.25) {
+        warnings.push(
+          `Slots "${a.label || a.id}" and "${b.label || b.id}" (${a.side}) overlap by more than 25%.`
+        );
+      }
+    }
+  }
+
+  for (const t of textLayers) {
+    if (t.x < -0.02 || t.y < -0.02 || t.x + t.width > 1.05 || t.y + t.height > 1.05) {
+      errors.push(`Text layer "${t.label || t.id}" extends outside normalized canvas bounds.`);
+    }
+  }
+
+  if (template.capabilities?.customizable && template.backdropMode === 'mockup' && !template.mockupAssetUrl) {
+    warnings.push('No front product mockup asset URL configured.');
+  }
+  if (template.capabilities?.supportsFrontBack && !slots.some((s) => s.side === 'back') && !textLayers.some((t) => t.side === 'back')) {
+    warnings.push('Front & Back capability enabled, but Back side currently has no photo or text slots.');
+  }
+  if (template.needsManualReview) {
+    warnings.push('AI mockup analysis flagged low/uncertain confidence — verify slot positions visually before publishing.');
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    warnings,
+  };
+}
+
+export function extractTemplateSnapshot(tpl: UniversalTemplate): TemplateVersionSnapshot {
+  return JSON.parse(
+    JSON.stringify({
+      version: tpl.version || 1,
+      status: tpl.status,
+      savedAt: Date.now(),
+      manualLocked: Boolean(tpl.manualLocked),
+      slots: tpl.slots || [],
+      textLayers: tpl.textLayers || [],
+      capabilities: tpl.capabilities,
+      canvasWidth: tpl.canvasWidth || 1000,
+      canvasHeight: tpl.canvasHeight || 1000,
+      physicalWidthInches: tpl.physicalWidthInches || 8,
+      physicalHeightInches: tpl.physicalHeightInches || 8,
+      dpi: tpl.dpi || 300,
+      bleedInches: tpl.bleedInches ?? 0.125,
+      safeAreaPct: tpl.safeAreaPct ?? 0.05,
+      transparentBackground: Boolean(tpl.transparentBackground),
+      backgroundAssetUrl: tpl.backgroundAssetUrl || '',
+      mockupAssetUrl: tpl.mockupAssetUrl || '',
+      backgroundBackAssetUrl: tpl.backgroundBackAssetUrl || '',
+      mockupBackAssetUrl: tpl.mockupBackAssetUrl || '',
+      decorationAssetUrl: tpl.decorationAssetUrl || '',
+      renderClockOverlay: Boolean(tpl.renderClockOverlay),
+      backdropMode: tpl.backdropMode || 'mockup',
+      orientationMode: tpl.orientationMode,
+      supportsOrientationSwitch: tpl.supportsOrientationSwitch,
+      sizeOptions: tpl.sizeOptions,
+      thicknessOptions: tpl.thicknessOptions,
+      materialOptions: tpl.materialOptions,
+      finishOptions: tpl.finishOptions,
+      threeDConfig: tpl.threeDConfig,
+      notes: tpl.notes || '',
+    })
+  );
+}
+
+export function applySnapshotToTemplate(
+  base: UniversalTemplate,
+  snap: TemplateVersionSnapshot,
+  statusOverride?: TemplateStatus,
+  newVersion?: number
+): UniversalTemplate {
+  return {
+    ...base,
+    version: newVersion ?? snap.version,
+    status: statusOverride ?? snap.status,
+    manualLocked: snap.manualLocked ?? base.manualLocked,
+    slots: JSON.parse(JSON.stringify(snap.slots || [])),
+    textLayers: JSON.parse(JSON.stringify(snap.textLayers || [])),
+    capabilities: JSON.parse(JSON.stringify(snap.capabilities)),
+    canvasWidth: snap.canvasWidth,
+    canvasHeight: snap.canvasHeight,
+    physicalWidthInches: snap.physicalWidthInches,
+    physicalHeightInches: snap.physicalHeightInches,
+    dpi: snap.dpi,
+    bleedInches: snap.bleedInches,
+    safeAreaPct: snap.safeAreaPct,
+    transparentBackground: snap.transparentBackground,
+    backgroundAssetUrl: snap.backgroundAssetUrl,
+    mockupAssetUrl: snap.mockupAssetUrl,
+    backgroundBackAssetUrl: snap.backgroundBackAssetUrl,
+    mockupBackAssetUrl: snap.mockupBackAssetUrl,
+    decorationAssetUrl: snap.decorationAssetUrl,
+    renderClockOverlay: snap.renderClockOverlay ?? base.renderClockOverlay,
+    backdropMode: snap.backdropMode,
+    orientationMode: snap.orientationMode,
+    supportsOrientationSwitch: snap.supportsOrientationSwitch,
+    sizeOptions: snap.sizeOptions ? JSON.parse(JSON.stringify(snap.sizeOptions)) : base.sizeOptions,
+    thicknessOptions: snap.thicknessOptions ? JSON.parse(JSON.stringify(snap.thicknessOptions)) : base.thicknessOptions,
+    materialOptions: snap.materialOptions ? JSON.parse(JSON.stringify(snap.materialOptions)) : base.materialOptions,
+    finishOptions: snap.finishOptions ? JSON.parse(JSON.stringify(snap.finishOptions)) : base.finishOptions,
+    threeDConfig: snap.threeDConfig ? JSON.parse(JSON.stringify(snap.threeDConfig)) : base.threeDConfig,
+    notes: snap.notes,
+    updatedAt: Date.now(),
+  };
+}
+
+/**
+ * Resolves defaults for Stage 2 Options & Stage 3 3D Preview from template metadata when
+ * an Admin has not overridden them yet. Never alters fixed product shape or pricing.
+ */
+export function resolveTemplate3DConfig(tpl: UniversalTemplate): Template3DConfig {
+  if (tpl.threeDConfig) return tpl.threeDConfig;
+  const t = `${tpl.categoryId} ${tpl.productType} ${tpl.productTitle || ''}`.toLowerCase();
+  if (!tpl.capabilities?.customizable || tpl.productType === 'collectible-toy') {
+    return {
+      enabled: false,
+      modelType: 'acrylic-block',
+      thicknessMm: 5,
+      materialPreset: 'matte',
+      allowFrontBack: false,
+    };
+  }
+  if (t.includes('clock')) {
+    return {
+      enabled: true,
+      modelType: 'clock-disc',
+      thicknessMm: 5,
+      materialPreset: 'acrylic',
+      allowFrontBack: false,
+    };
+  }
+  if (t.includes('keychain')) {
+    return {
+      enabled: true,
+      modelType: 'keychain-slab',
+      thicknessMm: 4,
+      materialPreset: 'acrylic',
+      allowFrontBack: Boolean(tpl.capabilities?.supportsFrontBack),
+    };
+  }
+  if (t.includes('nameplate') || t.includes('door sign')) {
+    return {
+      enabled: true,
+      modelType: 'nameplate-plaque',
+      thicknessMm: 6,
+      materialPreset: 'wood',
+      allowFrontBack: false,
+    };
+  }
+  if (t.includes('magnet')) {
+    return {
+      enabled: true,
+      modelType: 'acrylic-block',
+      thicknessMm: 4,
+      materialPreset: 'acrylic',
+      allowFrontBack: false,
+    };
+  }
+  if (tpl.backdropMode === 'studio-frame' || t.includes('frame')) {
+    return {
+      enabled: true,
+      modelType: t.includes('acrylic') ? 'acrylic-block' : 'framed-board',
+      thicknessMm: t.includes('acrylic') ? 8 : 18,
+      materialPreset: t.includes('acrylic') ? 'acrylic' : 'wood',
+      allowFrontBack: Boolean(tpl.capabilities?.supportsFrontBack),
+    };
+  }
+  return {
+    enabled: true,
+    modelType: 'acrylic-block',
+    thicknessMm: 8,
+    materialPreset: 'acrylic',
+    allowFrontBack: Boolean(tpl.capabilities?.supportsFrontBack),
+  };
+}
+
+export function canTemplateSwitchOrientation(tpl: UniversalTemplate): boolean {
+  if (tpl.orientationMode === 'locked') return false;
+  if (tpl.supportsOrientationSwitch === true) return true;
+  if (tpl.supportsOrientationSwitch === false) return false;
+  // Auto-allow orientation switch ONLY for clean rectangular/rounded flat frame layouts (never shaped cutouts/clocks/magnets)
+  const slots = tpl.slots || [];
+  if (tpl.backdropMode === 'studio-frame' && slots.length === 1) {
+    return slots[0].shape === 'rect' || slots[0].shape === 'rounded' || slots[0].shape === 'square';
+  }
+  return false;
+}
+
+export function applyOrientationToTemplate(
+  tpl: UniversalTemplate,
+  target: 'portrait' | 'landscape'
+): UniversalTemplate {
+  if (!canTemplateSwitchOrientation(tpl)) return tpl;
+  const cw = tpl.canvasWidth || 1000;
+  const ch = tpl.canvasHeight || 1000;
+  const pw = tpl.physicalWidthInches || 8;
+  const ph = tpl.physicalHeightInches || 8;
+
+  const isPortraitNow = ph > pw || ch > cw;
+  const wantsPortrait = target === 'portrait';
+  if ((wantsPortrait && isPortraitNow) || (!wantsPortrait && pw > ph)) {
+    return tpl;
+  }
+
+  return {
+    ...tpl,
+    canvasWidth: wantsPortrait ? Math.min(cw, ch) : Math.max(cw, ch),
+    canvasHeight: wantsPortrait ? Math.max(cw, ch) : Math.min(cw, ch),
+    physicalWidthInches: wantsPortrait ? Math.min(pw, ph) : Math.max(pw, ph),
+    physicalHeightInches: wantsPortrait ? Math.max(pw, ph) : Math.min(pw, ph),
+  };
+}
+
+export interface SlotQualityReport {
+  effectiveDpi: number;
+  level: 'excellent' | 'good' | 'low';
+  label: string;
+}
+
+export function computeSlotPrintQuality(
+  slot: NormalizedSlot,
+  naturalW: number,
+  naturalH: number,
+  physicalWidthInches: number,
+  physicalHeightInches: number,
+  scale = 1
+): SlotQualityReport {
+  if (!naturalW || !naturalH) {
+    return { effectiveDpi: 0, level: 'low', label: 'Unknown resolution' };
+  }
+  const slotWIn = Math.max(0.5, physicalWidthInches * slot.width);
+  const slotHIn = Math.max(0.5, physicalHeightInches * slot.height);
+  const effectiveZoom = Math.max(1, scale || 1);
+  const dpiX = naturalW / (slotWIn * effectiveZoom);
+  const dpiY = naturalH / (slotHIn * effectiveZoom);
+  const minDpi = Math.round(Math.min(dpiX, dpiY));
+
+  if (minDpi >= 220) {
+    return { effectiveDpi: minDpi, level: 'excellent', label: `Print Sharp (${minDpi} DPI)` };
+  }
+  if (minDpi >= 130) {
+    return { effectiveDpi: minDpi, level: 'good', label: `Good Print Quality (${minDpi} DPI)` };
+  }
+  return {
+    effectiveDpi: minDpi,
+    level: 'low',
+    label: `Low Resolution (${minDpi} DPI — try a sharper photo or smaller size)`,
+  };
+}
+
+export function getEffectiveSizeOptions(
+  tpl: UniversalTemplate,
+  productSizes?: Array<{ id: string; label: string; dimensions: string; extraPrice: number }>
+): TemplateSizeOption[] {
+  if (Array.isArray(tpl.sizeOptions) && tpl.sizeOptions.length > 0) {
+    return tpl.sizeOptions;
+  }
+  if (Array.isArray(productSizes) && productSizes.length > 0) {
+    return productSizes.map((s) => {
+      const m = (s.dimensions || '').match(/(\d+(?:\.\d+)?)\s*["”x×*]+\s*(\d+(?:\.\d+)?)/i);
+      const w = m ? Number(m[1]) : tpl.physicalWidthInches || 8;
+      const h = m ? Number(m[2]) : tpl.physicalHeightInches || 8;
+      return {
+        id: s.id,
+        label: s.dimensions ? `${s.label} (${s.dimensions})` : s.label,
+        widthInches: w > 0 ? w : 8,
+        heightInches: h > 0 ? h : 8,
+        dpi: tpl.dpi || 300,
+        extraPrice: Math.max(0, Number(s.extraPrice) || 0),
+      };
+    });
+  }
+  const pw = tpl.physicalWidthInches || 8;
+  const ph = tpl.physicalHeightInches || 8;
+  return [
+    {
+      id: 'standard',
+      label: `Standard (${pw}" × ${ph}")`,
+      widthInches: pw,
+      heightInches: ph,
+      dpi: tpl.dpi || 300,
+      extraPrice: 0,
+    },
+  ];
+}
+
+/**
+ * Resolves the authoritative storefront template for a product:
+ * - Honors product-level disable (`personalizationEnabled === false`) & admin disable.
+ * - Archived templates never appear on storefront.
+ * - Never leaks unapproved Draft templates to the storefront (falls back to publishedSnapshot if present,
+ *   or returns a non-customizable draft sentinel when no published version exists yet).
+ */
+export function resolveActiveStorefrontTemplate(
+  product: ProductLiteInput,
+  saved?: UniversalTemplate | null
+): UniversalTemplate {
+  if (product.personalizationEnabled === false) {
+    const base = saved || inferCapabilitiesAndTemplate(product);
+    return {
+      ...base,
+      disabledByAdmin: true,
+      capabilities: {
+        ...base.capabilities,
+        customizable: false,
+        supportsPhotos: false,
+        supportsMultiplePhotos: false,
+        supportsText: false,
+        minPhotos: 0,
+        maxPhotos: 0,
+        unsupportedReason: 'Personalization disabled by administrator',
+      },
+    };
+  }
+
+  if (saved) {
+    if (saved.status === 'archived') {
+      return {
+        ...saved,
+        capabilities: {
+          ...saved.capabilities,
+          customizable: false,
+          supportsPhotos: false,
+          supportsMultiplePhotos: false,
+          supportsText: false,
+          minPhotos: 0,
+          maxPhotos: 0,
+          unsupportedReason: 'Template archived by administrator',
+        },
+      };
+    }
+
+    if (saved.disabledByAdmin || !saved.capabilities?.customizable) {
+      return {
+        ...saved,
+        capabilities: {
+          ...saved.capabilities,
+          customizable: false,
+          supportsPhotos: false,
+          supportsMultiplePhotos: false,
+          supportsText: false,
+          minPhotos: 0,
+          maxPhotos: 0,
+          unsupportedReason:
+            saved.capabilities?.unsupportedReason || 'Personalization disabled by administrator',
+        },
+      };
+    }
+
+    if (saved.status === 'published') {
+      return saved;
+    }
+
+    // Active template doc is currently saved as a newer Draft -> serve last published snapshot if available
+    if (saved.publishedSnapshot && saved.publishedSnapshot.status === 'published') {
+      return applySnapshotToTemplate(saved, saved.publishedSnapshot, 'published');
+    }
+
+    // Draft-only template with no published version yet -> do not activate draft slots on storefront
+    return {
+      ...saved,
+      slots: [],
+      textLayers: [],
+      capabilities: {
+        customizable: false,
+        supportsPhotos: false,
+        supportsMultiplePhotos: false,
+        supportsText: false,
+        supportsName: false,
+        supportsDate: false,
+        supportsFrontBack: false,
+        supportsCustomShapes: false,
+        supportsMultipleLayers: false,
+        minPhotos: 0,
+        maxPhotos: 0,
+        unsupportedReason: 'Template is awaiting admin publication',
+      },
+    };
+  }
+
+  return inferCapabilitiesAndTemplate(product);
 }

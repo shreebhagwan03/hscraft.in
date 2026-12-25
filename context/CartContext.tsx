@@ -4,8 +4,18 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { sounds } from '@/lib/audio';
 import { compressImageToDataUrl } from '@/lib/photo-utils';
 
+export interface SlotOverrideEntry {
+    src: string;
+    zoom: number;
+    pan: { x: number; y: number };
+    /** When true, keeps this specific slot blank on this product instead of mirroring global Master Photo */
+    empty?: boolean;
+}
+
 export interface CartItem {
     id: string;
+    productId?: string;
+    productMockupImage?: string;
     title: string;
     category?: string;
     variant: string;
@@ -14,6 +24,7 @@ export interface CartItem {
     image: string;
     framedImage?: string;
     originalPhotos?: string[];
+    slotTransforms?: Array<{ zoom: number; pan: { x: number; y: number } }>;
     designId?: string;
     templateId?: string;
     templateVersion?: number;
@@ -68,6 +79,7 @@ interface CartContextType {
     customPhotos: string[];
     photoZoom: number;
     photoPan: { x: number; y: number };
+    productSlotOverrides: Record<string, Record<number, SlotOverrideEntry>>;
     setGlobalCustomPhoto: (dataUrl: string | null) => void;
     setGlobalCustomPhotos: (dataUrls: string[]) => void;
     uploadGlobalPhotoFile: (file: File) => Promise<void>;
@@ -75,6 +87,10 @@ interface CartContextType {
     setPhotoZoom: React.Dispatch<React.SetStateAction<number>>;
     setPhotoPan: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>;
     resetPhotoTransform: () => void;
+    setProductSlotOverride: (productId: string, slotIdx: number, entry: SlotOverrideEntry | null) => void;
+    setProductAllSlotOverrides: (productId: string, entries: Record<number, SlotOverrideEntry>) => void;
+    clearProductSlotOverrides: (productId: string) => void;
+    resolveProductSlotPhotos: (productId: string, slotCount?: number) => string[];
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -106,6 +122,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [customPhotos, setCustomPhotos] = useState<string[]>([]);
     const [photoZoom, setPhotoZoom] = useState<number>(1);
     const [photoPan, setPhotoPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+    const [productSlotOverrides, setProductSlotOverrides] = useState<Record<string, Record<number, SlotOverrideEntry>>>({});
 
     // Initial load from localStorage
     useEffect(() => {
@@ -148,9 +165,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const savedTransform = localStorage.getItem('hscraft_photo_transform_v1');
             if (savedTransform) {
                 const parsed = JSON.parse(savedTransform);
-                if (typeof parsed.zoom === 'number') setPhotoZoom(parsed.zoom);
+                if (typeof parsed.zoom === 'number') {
+                    setPhotoZoom(Math.max(1, Math.min(2.5, parsed.zoom)));
+                }
                 if (parsed.pan && typeof parsed.pan.x === 'number' && typeof parsed.pan.y === 'number') {
                     setPhotoPan(parsed.pan);
+                }
+            }
+
+            const savedOverrides =
+                sessionStorage.getItem('hscraft_slot_overrides_v1') ||
+                localStorage.getItem('hscraft_slot_overrides_v1');
+            if (savedOverrides) {
+                const parsedOv = JSON.parse(savedOverrides);
+                if (parsedOv && typeof parsedOv === 'object' && !Array.isArray(parsedOv)) {
+                    setProductSlotOverrides(parsedOv);
                 }
             }
         } catch {
@@ -217,6 +246,34 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch {}
     }, [photoZoom, photoPan]);
 
+    useEffect(() => {
+        try {
+            const keys = Object.keys(productSlotOverrides);
+            const bounded: Record<string, Record<number, SlotOverrideEntry>> = {};
+            keys.slice(-18).forEach((k) => {
+                if (productSlotOverrides[k] && Object.keys(productSlotOverrides[k]).length > 0) {
+                    bounded[k] = productSlotOverrides[k];
+                }
+            });
+            const serialized = JSON.stringify(bounded);
+            try {
+                sessionStorage.setItem('hscraft_slot_overrides_v1', serialized);
+            } catch {}
+            try {
+                localStorage.setItem('hscraft_slot_overrides_v1', serialized);
+            } catch {
+                // Keep at least latest 6 products if localStorage is near quota
+                const mini: Record<string, Record<number, SlotOverrideEntry>> = {};
+                Object.keys(bounded).slice(-6).forEach((k) => {
+                    mini[k] = bounded[k];
+                });
+                try {
+                    localStorage.setItem('hscraft_slot_overrides_v1', JSON.stringify(mini));
+                } catch {}
+            }
+        } catch {}
+    }, [productSlotOverrides]);
+
     const setGlobalCustomPhoto = (dataUrl: string | null) => {
         setCustomPhoto(dataUrl);
         setCustomPhotos(dataUrl ? [dataUrl] : []);
@@ -234,6 +291,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const uploadGlobalPhotoFile = async (file: File) => {
         const compressed = await compressImageToDataUrl(file);
+        // Global storefront "Upload Photo Once -> Apply to All" applies everywhere across all frames & grids
+        setProductSlotOverrides({});
         setGlobalCustomPhoto(compressed);
     };
 
@@ -243,12 +302,91 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const compressedList = await Promise.all(
             picked.map((f) => compressImageToDataUrl(f, 640, 0.78))
         );
+        setProductSlotOverrides({});
         setGlobalCustomPhotos(compressedList);
     };
 
     const resetPhotoTransform = () => {
         setPhotoZoom(1);
         setPhotoPan({ x: 0, y: 0 });
+    };
+
+    const setProductSlotOverride = (
+        productId: string,
+        slotIdx: number,
+        entry: SlotOverrideEntry | null
+    ) => {
+        if (!productId || slotIdx < 0) return;
+        setProductSlotOverrides((prev) => {
+            const currentProd = { ...(prev[productId] || {}) };
+            if (entry && (entry.src || entry.empty)) {
+                currentProd[slotIdx] = entry;
+            } else {
+                delete currentProd[slotIdx];
+            }
+            const next = { ...prev };
+            if (Object.keys(currentProd).length === 0) {
+                delete next[productId];
+            } else {
+                // Re-insert key at end for simple LRU trimming
+                delete next[productId];
+                next[productId] = currentProd;
+            }
+            return next;
+        });
+    };
+
+    const setProductAllSlotOverrides = (
+        productId: string,
+        entries: Record<number, SlotOverrideEntry>
+    ) => {
+        if (!productId) return;
+        setProductSlotOverrides((prev) => {
+            const cleaned: Record<number, SlotOverrideEntry> = {};
+            Object.entries(entries).forEach(([k, v]) => {
+                if (v && (v.src || v.empty)) cleaned[Number(k)] = v;
+            });
+            const next = { ...prev };
+            if (Object.keys(cleaned).length === 0) {
+                delete next[productId];
+            } else {
+                delete next[productId];
+                next[productId] = cleaned;
+            }
+            return next;
+        });
+    };
+
+    const clearProductSlotOverrides = (productId: string) => {
+        if (!productId) return;
+        setProductSlotOverrides((prev) => {
+            if (!prev[productId]) return prev;
+            const next = { ...prev };
+            delete next[productId];
+            return next;
+        });
+    };
+
+    const resolveProductSlotPhotos = (productId: string, slotCount = 1): string[] => {
+        const masterPool =
+            customPhotos.length > 0 ? customPhotos.filter(Boolean) : customPhoto ? [customPhoto] : [];
+        const ov = productSlotOverrides[productId];
+        if (!ov || Object.keys(ov).length === 0) return masterPool;
+        const maxOvIdx = Object.keys(ov).reduce((m, k) => Math.max(m, Number(k) || 0), 0);
+        const total = Math.max(slotCount, masterPool.length, maxOvIdx + 1);
+        const out: string[] = [];
+        for (let i = 0; i < total; i++) {
+            if (ov[i]?.src) {
+                out.push(ov[i].src);
+            } else if (ov[i]?.empty) {
+                out.push('');
+            } else if (masterPool.length > 0) {
+                out.push(masterPool[i % masterPool.length]);
+            } else {
+                out.push('');
+            }
+        }
+        return out;
     };
 
     const addCoins = (amount: number, description: string) => {
@@ -451,6 +589,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 customPhotos,
                 photoZoom,
                 photoPan,
+                productSlotOverrides,
                 setGlobalCustomPhoto,
                 setGlobalCustomPhotos,
                 uploadGlobalPhotoFile,
@@ -458,12 +597,18 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setPhotoZoom,
                 setPhotoPan,
                 resetPhotoTransform,
+                setProductSlotOverride,
+                setProductAllSlotOverrides,
+                clearProductSlotOverrides,
+                resolveProductSlotPhotos,
             }}
         >
             {children}
         </CartContext.Provider>
     );
 };
+
+export const useCartSafe = () => useContext(CartContext);
 
 export const useCart = () => {
     const context = useContext(CartContext);

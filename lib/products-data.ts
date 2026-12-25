@@ -16,9 +16,10 @@ export interface ProductSizeOption {
 }
 
 export const DEFAULT_FRAME_SIZES: ProductSizeOption[] = [
-  { id: 'petite', label: 'Petite Desk', dimensions: '8" × 10" (20 × 25 cm)', extraPrice: 0 },
-  { id: 'classic', label: 'Studio Classic', dimensions: '12" × 16" (30 × 40 cm)', extraPrice: 600 },
-  { id: 'imperial', label: 'Imperial Estate', dimensions: '18" × 24" (45 × 60 cm)', extraPrice: 1400 },
+  { id: 'petite', label: 'Compact', dimensions: '12" × 9"', extraPrice: 0 },
+  { id: 'classic', label: 'Classic', dimensions: '16" × 12"', extraPrice: 300 },
+  { id: 'large', label: 'Large', dimensions: '20" × 16"', extraPrice: 700 },
+  { id: 'imperial', label: 'Jumbo Wall', dimensions: '24" × 18"', extraPrice: 1200 },
 ];
 
 export interface Product {

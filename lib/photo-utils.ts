@@ -71,13 +71,12 @@ export function isPhotoCustomizableProduct(category?: string, title?: string): b
   const norm = (category || '').toLowerCase().trim();
   const t = (title || '').toLowerCase();
 
-  // Plain engraved / printed door nameplates, door signs & fixed-artwork cutouts without open photo slots customize text/numbers only
+  // Plain engraved / printed door nameplates & door signs without open photo slots customize text/numbers only
   if (
     (norm === 'nameplates' ||
       t.includes('nameplate') ||
       t.includes('name plate') ||
-      t.includes('door sign') ||
-      t.includes('welcome baby pram')) &&
+      t.includes('door sign')) &&
     !/\b(photo|photos|collage|pic|pics|family photo)\b/i.test(t)
   ) {
     return false;
@@ -145,7 +144,7 @@ export const CUTOUT_SVG_PATHS: Record<CutoutShapeType, string> = {
   hexagon: 'M50 4 L92 27 L92 73 L50 96 L8 73 L8 27 Z',
   diamond: 'M50 4 L94 50 L50 96 L6 50 Z',
   triangle: 'M50 6 L94 90 L6 90 Z',
-  arch: 'M12 94 L12 46 A38 38 0 0 1 88 46 L88 94 Z',
+  arch: 'M5 96 L5 48 A45 44 0 0 1 95 48 L95 96 Z',
   rounded: 'M22 8 L78 8 Q92 8 92 22 L92 78 Q92 92 78 92 L22 92 Q8 92 8 78 L8 22 Q8 8 22 8 Z',
   square: 'M10 10 L90 10 L90 90 L10 90 Z',
 };

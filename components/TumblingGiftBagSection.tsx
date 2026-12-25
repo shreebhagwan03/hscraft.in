@@ -120,7 +120,7 @@ export const TumblingGiftBagSection: React.FC = () => {
   const [isExploded, setIsExploded] = useState(false);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [viewportWidth, setViewportWidth] = useState(1200);
-  const touchStartXRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const activeIdxRef = useRef(0);
   const blastTlRef = useRef<gsap.core.Timeline | null>(null);
   const maxIdxRef = useRef(0);
@@ -286,11 +286,30 @@ export const TumblingGiftBagSection: React.FC = () => {
     triggerBlastAnimation();
   };
 
+  const isMobileView = viewportWidth < 768;
+  const isTabletView = viewportWidth >= 768 && viewportWidth < 1100;
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const ctx = gsap.context(() => {
+      if (isMobileView) {
+        // Mobile: blast gift box once into view; DO NOT scrub cards horizontally on vertical scroll
+        ScrollTrigger.create({
+          trigger: container,
+          start: 'top 80%',
+          once: true,
+          onEnter: () => {
+            selectCardIndex(0);
+            if (!hasBlastedRef.current) {
+              triggerBlastAnimation();
+            }
+          },
+        });
+        return;
+      }
+
       ScrollTrigger.create({
         trigger: container,
         start: 'top top',
@@ -342,7 +361,7 @@ export const TumblingGiftBagSection: React.FC = () => {
     return () => {
       ctx.revert();
     };
-  }, []);
+  }, [isMobileView]);
 
   const handleAddToCart = (product: BagProduct) => {
     sounds.playBoing();
@@ -359,8 +378,6 @@ export const TumblingGiftBagSection: React.FC = () => {
     setTimeout(() => setAddedProductId((curr) => (curr === product.id ? null : curr)), 2400);
   };
 
-  const isMobileView = viewportWidth < 768;
-  const isTabletView = viewportWidth >= 768 && viewportWidth < 1100;
   const carouselCardWidth = isMobileView ? Math.min(248, Math.max(208, viewportWidth - 110)) : 256;
   const carouselStepX = carouselCardWidth + (isMobileView ? 28 : isTabletView ? 28 : 34);
 
@@ -370,28 +387,28 @@ export const TumblingGiftBagSection: React.FC = () => {
       className="explosive-gift-section-container"
       style={{
         position: 'relative',
-        height: '420vh',
+        height: isMobileView ? 'auto' : '420vh',
         background: 'linear-gradient(180deg, #fdfbf7 0%, #faf8f5 35%, #fefcf9 75%, #fdfbf7 100%)',
         borderTop: '1px solid rgba(180, 140, 54, 0.15)',
         borderBottom: '1px solid rgba(180, 140, 54, 0.15)',
-        padding: '1.5rem 0 3rem',
+        padding: isMobileView ? '0' : '1.5rem 0 3rem',
       }}
     >
       {/* Sticky Viewport Stage */}
       <div
         ref={stickyRef}
         style={{
-          position: 'sticky',
+          position: isMobileView ? 'relative' : 'sticky',
           top: 0,
           width: '100%',
-          height: '100vh',
-          maxHeight: '100vh',
+          height: isMobileView ? 'auto' : '100vh',
+          maxHeight: isMobileView ? 'none' : '100vh',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
           alignItems: 'center',
-          padding: isMobileView ? '80px 12px 76px' : '96px 24px 24px',
+          padding: isMobileView ? '24px 12px 24px' : '96px 24px 24px',
           boxSizing: 'border-box',
           background: 'radial-gradient(ellipse at 50% 50%, rgba(212, 175, 55, 0.14) 0%, rgba(250, 248, 245, 0.88) 65%, #fdfbf7 100%)',
         }}
@@ -471,7 +488,7 @@ export const TumblingGiftBagSection: React.FC = () => {
           width: '100%',
           maxWidth: 1280,
           flex: 1,
-          minHeight: 0,
+          minHeight: isMobileView ? 380 : 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -877,19 +894,21 @@ export const TumblingGiftBagSection: React.FC = () => {
           {/* Surrounding Product Cards Flying Out of the Shattered Box */}
           <div
             onTouchStart={(e) => {
-              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+              const t = e.touches[0];
+              touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
             }}
             onTouchEnd={(e) => {
-              const startX = touchStartXRef.current;
-              const endX = e.changedTouches[0]?.clientX ?? null;
-              touchStartXRef.current = null;
-              if (startX === null || endX === null) return;
-              const delta = endX - startX;
-              if (Math.abs(delta) < 36) return;
-              if (delta < 0 && safeActiveIdx < bagProducts.length - 1) {
+              const start = touchStartRef.current;
+              const t = e.changedTouches[0];
+              touchStartRef.current = null;
+              if (!start || !t) return;
+              const deltaX = t.clientX - start.x;
+              const deltaY = t.clientY - start.y;
+              if (Math.abs(deltaX) <= Math.abs(deltaY) || Math.abs(deltaX) < 32) return;
+              if (deltaX < 0 && safeActiveIdx < bagProducts.length - 1) {
                 sounds.playPop(500);
                 selectCardIndex(Math.min(bagProducts.length - 1, safeActiveIdx + 1));
-              } else if (delta > 0 && safeActiveIdx > 0) {
+              } else if (deltaX > 0 && safeActiveIdx > 0) {
                 sounds.playPop(460);
                 selectCardIndex(Math.max(0, safeActiveIdx - 1));
               }
@@ -901,6 +920,7 @@ export const TumblingGiftBagSection: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
+              touchAction: 'pan-y',
             }}
           >
             {bagProducts.length === 0 ? (
